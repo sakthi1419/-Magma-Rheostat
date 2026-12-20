@@ -21,6 +21,7 @@ export class Game {
     this.elapsed = 0;
     this.flash = 0;
     this.toastTimer = 0;
+    this.collisionAlertTimer = 0;
     this.particles = [];
     this.ambientSmoke = Array.from({ length: 18 }, (_, index) => ({
       x: (index * 137 + 41) % WIDTH,
@@ -42,11 +43,18 @@ export class Game {
     this.cells = this.level.cells.map((cell) => ({ ...cell, collected: false }));
     this.vents = this.level.vents.map((vent) => ({ ...vent, phase: vent.phase, erupting: false }));
     this.obstacles = this.level.obstacles.map((obstacle) => ({ ...obstacle }));
+    this.rollers = this.level.rollers.map((rock) => ({ ...rock }));
+    this.lavaHazards = this.level.lavaHazards.map((hazard) => ({
+      ...hazard,
+      phase: hazard.phase,
+      warning: false,
+      active: false
+    }));
     this.cargo = [
-      { x: 190, y: 177, direction: 1, width: 20, height: 14 },
-      { x: 530, y: 177, direction: 1, width: 20, height: 14 },
-      { x: 350, y: 395, direction: -1, width: 20, height: 14 },
-      { x: 680, y: 395, direction: -1, width: 20, height: 14 }
+      { x: 115, y: 177, direction: 1, speedMultiplier: 1.24, width: 20, height: 14, warningTimer: 0, collisionBrake: 0 },
+      { x: 465, y: 177, direction: 1, speedMultiplier: 0.78, width: 20, height: 14, warningTimer: 0, collisionBrake: 0 },
+      { x: 705, y: 395, direction: -1, speedMultiplier: 1.2, width: 20, height: 14, warningTimer: 0, collisionBrake: 0 },
+      { x: 345, y: 395, direction: -1, speedMultiplier: 0.76, width: 20, height: 14, warningTimer: 0, collisionBrake: 0 }
     ];
     this.elapsed = 0;
     this.player.respawn();
@@ -101,13 +109,20 @@ export class Game {
     this.elapsed += dt;
     this.flash = Math.max(0, this.flash - dt);
     this.toastTimer = Math.max(0, this.toastTimer - dt);
+    this.collisionAlertTimer = Math.max(0, this.collisionAlertTimer - dt);
     if (this.toastTimer === 0) this.ui.toast.classList.remove('visible');
     this.updateAtmosphere(dt);
     this.rheostat.update(dt);
     this.updateCargo(dt);
+    this.updateRollers(dt);
+    this.updateLavaHazards(dt);
     if (this.state !== 'playing') return;
 
     this.player.update(dt, input, this.conveyorFactor, this.getSolids());
+    if (this.player.collidedWith && this.player.collidedWith.kind === 'cargo' && this.collisionAlertTimer === 0) {
+      this.collisionAlertTimer = 1.1;
+      this.showToast('MOVING CRATE BLOCKS THE BELT · TIME YOUR CROSSING');
+    }
     const speed = this.level.shadowSpeed * (this.resistance === this.level.targetResistance ? 0.7 : 1.25);
     const dx = this.player.x - this.shadow.x;
     const dy = this.player.y - this.shadow.y;
@@ -133,18 +148,60 @@ export class Game {
 
   getSolids() {
     return [
-      { ...this.level.station, radius: 34 },
-      ...this.vents.map((vent) => ({ x: vent.x, y: vent.y, radius: 18 })),
-      ...this.obstacles,
-      ...this.cargo
+      { ...this.level.station, radius: 34, kind: 'station' },
+      ...this.vents.map((vent) => ({ x: vent.x, y: vent.y, radius: 18, kind: 'vent' })),
+      ...this.obstacles.map((obstacle) => ({ ...obstacle, kind: 'rock' })),
+      ...this.rollers.map((rock) => ({ ...rock, kind: 'roller' })),
+      ...this.cargo.map((cargo) => ({ ...cargo, kind: 'cargo' }))
     ];
   }
 
   updateCargo(dt) {
     for (const cargo of this.cargo) {
-      cargo.x += cargo.direction * (18 + this.conveyorFactor * 24) * dt;
+      cargo.warningTimer = Math.max(0, cargo.warningTimer - dt);
+      cargo.collisionBrake = Math.max(0, cargo.collisionBrake - dt * 0.28);
+      const speed = this.conveyorFactor * 40 * cargo.speedMultiplier * (1 - cargo.collisionBrake * 0.5);
+      cargo.x += cargo.direction * speed * dt;
       if (cargo.direction > 0 && cargo.x > 770) cargo.x = 30;
       if (cargo.direction < 0 && cargo.x < 30) cargo.x = 770;
+    }
+    for (let first = 0; first < this.cargo.length; first += 1) {
+      for (let second = first + 1; second < this.cargo.length; second += 1) {
+        const a = this.cargo[first];
+        const b = this.cargo[second];
+        if (a.direction !== b.direction || Math.abs(a.y - b.y) > (a.height + b.height) / 2) continue;
+        if (Math.abs(a.x - b.x) >= (a.width + b.width) / 2) continue;
+        const leading = a.direction > 0 ? (a.x > b.x ? a : b) : (a.x < b.x ? a : b);
+        const trailing = leading === a ? b : a;
+        const gap = (leading.width + trailing.width) / 2 + 3;
+        trailing.x = leading.x - a.direction * gap;
+        trailing.collisionBrake = 1;
+        trailing.warningTimer = 0.8;
+        leading.warningTimer = 0.8;
+        if (this.collisionAlertTimer === 0) {
+          this.collisionAlertTimer = 1.4;
+          this.showToast('CARGO JAM · ADJUST COIL TO CONTROL BELT FLOW');
+        }
+      }
+    }
+  }
+
+  updateRollers(dt) {
+    for (const rock of this.rollers) {
+      rock.x += rock.direction * rock.speed * this.conveyorFactor * dt;
+      if (rock.x < rock.minX || rock.x > rock.maxX) {
+        rock.x = clamp(rock.x, rock.minX, rock.maxX);
+        rock.direction *= -1;
+      }
+    }
+  }
+
+  updateLavaHazards(dt) {
+    for (const hazard of this.lavaHazards) {
+      hazard.phase += dt;
+      const cyclePosition = hazard.phase % hazard.cycle;
+      hazard.warning = cyclePosition > hazard.cycle * 0.48 && cyclePosition < hazard.cycle * 0.62;
+      hazard.active = cyclePosition >= hazard.cycle * 0.62 && cyclePosition < hazard.cycle * 0.82;
     }
   }
 
@@ -164,8 +221,12 @@ export class Game {
     if (this.player.invulnerable > 0) return;
     const ventHit = this.vents.some((vent) => vent.erupting &&
       Math.hypot(this.player.x - vent.x, this.player.y - vent.y) < 33);
+    const lavaHit = this.lavaHazards.some((hazard) => hazard.active &&
+      pointHitsRect(this.player.x, this.player.y, this.player.radius, hazard));
+    const rollerHit = this.rollers.some((rock) =>
+      Math.hypot(this.player.x - rock.x, this.player.y - rock.y) < this.player.radius + rock.radius + 2);
     const shadowHit = Math.hypot(this.player.x - this.shadow.x, this.player.y - this.shadow.y) < 20;
-    if (ventHit || shadowHit) {
+    if (ventHit || lavaHit || rollerHit || shadowHit) {
       this.lives -= 1;
       this.flash = 0.35;
       this.player.respawn();
@@ -173,7 +234,7 @@ export class Game {
       if (this.lives <= 0) {
         this.finish('lost');
       } else {
-        this.showToast(ventHit ? 'VENT STRIKE · SHIELD LOST' : 'SHADOW CONTACT · SHIELD LOST');
+        this.showToast(lavaHit ? 'LAVA SURGE · SHIELD LOST' : (rollerHit ? 'ROLLING BASALT · SHIELD LOST' : (ventHit ? 'VENT STRIKE · SHIELD LOST' : 'SHADOW CONTACT · SHIELD LOST')));
       }
       return;
     }
@@ -245,6 +306,8 @@ export class Game {
     this.drawBackground(ctx);
     this.drawTrack(ctx);
     for (const cargo of this.cargo) this.drawCargo(ctx, cargo);
+    for (const hazard of this.lavaHazards) this.drawLavaHazard(ctx, hazard);
+    for (const rock of this.rollers) this.drawRoller(ctx, rock);
     this.drawAtmosphere(ctx);
     for (const obstacle of this.obstacles) this.drawObstacle(ctx, obstacle);
     this.drawStation(ctx);
