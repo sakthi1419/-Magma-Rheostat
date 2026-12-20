@@ -17,7 +17,7 @@ export class Player {
     dy /= magnitude;
     const speed = this.speed * conveyorFactor;
     this.x = clamp(this.x + dx * speed * dt, 44, 756);
-    this.y = clamp(this.y + dy * speed * dt, 124, 456);
+    this.y = clamp(this.y + dy * speed * dt, 157, 411);
     this.invulnerable = Math.max(0, this.invulnerable - dt);
 
     this.trailTimer += dt;

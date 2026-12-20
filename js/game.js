@@ -24,6 +24,13 @@ export class Game {
     this.flash = 0;
     this.toastTimer = 0;
     this.particles = [];
+    this.ambientSmoke = Array.from({ length: 18 }, (_, index) => ({
+      x: (index * 137 + 41) % WIDTH,
+      y: 145 + ((index * 71) % 290),
+      size: 2 + (index % 4),
+      drift: 5 + (index % 5) * 2,
+      phase: index * 1.7
+    }));
     this.setLevel(0);
     this.updateHud();
   }
@@ -70,6 +77,7 @@ export class Game {
     this.flash = Math.max(0, this.flash - dt);
     this.toastTimer = Math.max(0, this.toastTimer - dt);
     if (this.toastTimer === 0) this.ui.toast.classList.remove('visible');
+    this.updateAtmosphere(dt);
     if (this.state !== 'playing') return;
 
     this.player.update(dt, input, this.conveyorFactor);
@@ -187,6 +195,7 @@ export class Game {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     this.drawBackground(ctx);
     this.drawTrack(ctx);
+    this.drawAtmosphere(ctx);
     this.drawStation(ctx);
     this.drawExit(ctx);
     for (const vent of this.vents) this.drawVent(ctx, vent);
@@ -201,62 +210,242 @@ export class Game {
   }
 
   drawBackground(ctx) {
-    const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    gradient.addColorStop(0, '#1b191e');
-    gradient.addColorStop(1, '#211914');
-    ctx.fillStyle = gradient;
+    const wall = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    wall.addColorStop(0, '#17171d');
+    wall.addColorStop(0.42, '#29201d');
+    wall.addColorStop(0.76, '#211916');
+    wall.addColorStop(1, '#100f13');
+    ctx.fillStyle = wall;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    const glow = ctx.createRadialGradient(410, 340, 20, 410, 340, 430);
+    glow.addColorStop(0, 'rgba(255, 103, 42, .16)');
+    glow.addColorStop(0.58, 'rgba(194, 67, 34, .055)');
+    glow.addColorStop(1, 'rgba(8, 7, 11, .38)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 98, WIDTH, HEIGHT - 98);
+
+    this.drawRockLayer(ctx);
+    this.drawLavaChannel(ctx);
+    this.drawCracks(ctx);
+
+    ctx.fillStyle = 'rgba(16, 15, 19, .94)';
+    ctx.fillRect(0, 0, WIDTH, 101);
+    ctx.fillStyle = '#c47a50';
+    ctx.font = '10px monospace';
+    ctx.fillText(`MAGMA TRANSIT // ${this.levelIndex === 0 ? 'BASALT CAUSEWAY' : 'FURNACE RUN'}`, 34, 30);
+    ctx.fillStyle = '#958981';
+    ctx.font = '9px monospace';
+    ctx.fillText('TUNNEL TEMPERATURE: CRITICAL', 34, 48);
+    ctx.fillStyle = '#ff7042';
+    ctx.fillRect(34, 62, 42, 2);
+    ctx.fillStyle = '#4c3933';
+    ctx.fillRect(76, 62, 690, 2);
+
+    ctx.fillStyle = '#09090d';
+    ctx.fillRect(0, 99, WIDTH, 17);
+    ctx.fillStyle = '#342923';
+    ctx.fillRect(0, 112, WIDTH, 4);
+    ctx.fillStyle = '#f3743b';
+    ctx.fillRect(0, 112, WIDTH, 1);
+    ctx.fillStyle = '#0a090d';
+    ctx.fillRect(0, 478, WIDTH, 22);
+  }
+
+  drawRockLayer(ctx) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 194, 123, 0.035)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= WIDTH; x += 32) {
-      ctx.beginPath(); ctx.moveTo(x, 105); ctx.lineTo(x, HEIGHT); ctx.stroke();
+    const ridges = [
+      [[0, 116], [0, 93], [32, 99], [52, 86], [76, 104], [104, 96], [128, 119], [172, 125], [215, 115], [267, 130], [323, 121], [365, 131], [421, 116], [472, 124], [518, 108], [562, 121], [603, 103], [648, 117], [693, 100], [733, 117], [775, 91], [800, 102], [800, 137], [0, 137]],
+      [[0, 430], [0, 449], [27, 444], [46, 461], [76, 447], [110, 454], [150, 437], [196, 447], [242, 436], [290, 448], [334, 433], [380, 445], [427, 432], [475, 448], [518, 437], [565, 451], [609, 434], [653, 449], [698, 435], [742, 447], [780, 433], [800, 440], [800, 469], [0, 469]]
+    ];
+    for (let index = 0; index < ridges.length; index += 1) {
+      ctx.fillStyle = index === 0 ? '#29252b' : '#30251f';
+      ctx.beginPath();
+      ridges[index].forEach(([x, y], point) => point ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = index === 0 ? '#454047' : '#4b3329';
+      ctx.lineWidth = 2;
+      ctx.stroke();
     }
-    for (let y = 112; y < HEIGHT; y += 32) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WIDTH, y); ctx.stroke();
+
+    const ceilingChunks = [
+      [52, 117, 41, 12], [173, 122, 54, 9], [326, 119, 38, 13],
+      [482, 116, 52, 11], [648, 115, 43, 13], [747, 119, 35, 10]
+    ];
+    for (const [x, y, width, height] of ceilingChunks) {
+      ctx.fillStyle = '#3a343b';
+      ctx.fillRect(x, y, width, height);
+      ctx.fillStyle = '#4e3b34';
+      ctx.fillRect(x + 4, y, width - 8, 2);
+    }
+
+    const stalactites = [[92, 130, 22], [274, 128, 14], [533, 129, 25], [704, 127, 17]];
+    for (const [x, y, length] of stalactites) {
+      ctx.fillStyle = '#29252b';
+      ctx.beginPath();
+      ctx.moveTo(x - 9, y);
+      ctx.lineTo(x + 8, y);
+      ctx.lineTo(x + 2, y + length);
+      ctx.lineTo(x - 3, y + length - 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#68402f';
+      ctx.fillRect(x - 1, y + length - 3, 2, 4);
     }
     ctx.restore();
-    ctx.fillStyle = '#17151a';
-    ctx.fillRect(0, 0, WIDTH, 102);
-    ctx.fillStyle = '#8f4937';
-    ctx.font = '10px monospace';
-    ctx.fillText('THERMAL TRANSIT // ZONE 01', 34, 30);
-    ctx.fillStyle = '#796d72';
-    ctx.font = '9px monospace';
-    ctx.fillText('KEEP MOVING. KEEP THE COIL IN PHASE.', 34, 48);
-    ctx.fillStyle = '#c76c49';
-    ctx.fillRect(34, 62, 42, 2);
-    ctx.fillStyle = '#423138';
-    ctx.fillRect(76, 62, 690, 2);
-    ctx.fillStyle = '#17151a';
-    ctx.fillRect(0, 103, WIDTH, 9);
-    ctx.fillStyle = '#6f5347';
-    ctx.fillRect(0, 110, WIDTH, 2);
-    ctx.fillStyle = '#4c3933';
-    ctx.fillRect(0, 468, WIDTH, 2);
-    ctx.fillStyle = '#151318';
-    ctx.fillRect(0, 470, WIDTH, 30);
+  }
+
+  drawLavaChannel(ctx) {
+    const ctx2 = ctx;
+    const wave = Math.sin(this.elapsed * 2.2) * 3;
+    ctx2.save();
+    ctx2.beginPath();
+    ctx2.moveTo(0, 463);
+    ctx2.lineTo(0, 451);
+    ctx2.lineTo(68, 457 + wave);
+    ctx2.lineTo(144, 453 - wave * 0.4);
+    ctx2.lineTo(225, 461 + wave * 0.5);
+    ctx2.lineTo(314, 454);
+    ctx2.lineTo(394, 460 - wave * 0.6);
+    ctx2.lineTo(480, 452 + wave * 0.3);
+    ctx2.lineTo(571, 460);
+    ctx2.lineTo(656, 453 - wave * 0.5);
+    ctx2.lineTo(736, 459 + wave * 0.7);
+    ctx2.lineTo(800, 451);
+    ctx2.lineTo(800, 490);
+    ctx2.lineTo(0, 490);
+    ctx2.closePath();
+    ctx2.fillStyle = '#301c18';
+    ctx2.fill();
+    ctx2.beginPath();
+    ctx2.moveTo(0, 465);
+    ctx2.lineTo(80, 460 + wave);
+    ctx2.lineTo(158, 465 - wave * 0.4);
+    ctx2.lineTo(245, 460 + wave * 0.5);
+    ctx2.lineTo(330, 466);
+    ctx2.lineTo(420, 459 - wave * 0.6);
+    ctx2.lineTo(505, 465 + wave * 0.3);
+    ctx2.lineTo(594, 460);
+    ctx2.lineTo(680, 465 - wave * 0.5);
+    ctx2.lineTo(800, 460 + wave * 0.7);
+    ctx2.lineTo(800, 490);
+    ctx2.lineTo(0, 490);
+    ctx2.closePath();
+    ctx2.fillStyle = '#a93d20';
+    ctx2.fill();
+    ctx2.fillStyle = '#ff7138';
+    const shimmer = (this.elapsed * 52) % 900;
+    for (let index = -1; index < 9; index += 1) {
+      const x = index * 110 + shimmer;
+      ctx2.fillRect(x, 472 + Math.sin(this.elapsed * 3 + index) * 2, 34, 2);
+      ctx2.fillRect(x + 45, 480 + Math.sin(this.elapsed * 2 + index) * 2, 16, 1);
+    }
+    ctx2.fillStyle = '#55403a';
+    for (let x = 12; x < WIDTH; x += 61) {
+      ctx2.fillRect(x, 450 + Math.sin(x) * 5, 28, 4);
+      ctx2.fillStyle = '#342b30';
+      ctx2.fillRect(x + 5, 446 + Math.sin(x) * 5, 15, 4);
+      ctx2.fillStyle = '#55403a';
+    }
+    ctx2.strokeStyle = '#ff8b45';
+    ctx2.lineWidth = 2;
+    ctx2.beginPath();
+    ctx2.moveTo(0, 462);
+    ctx2.lineTo(80, 457 + wave);
+    ctx2.lineTo(158, 462 - wave * 0.4);
+    ctx2.lineTo(245, 457 + wave * 0.5);
+    ctx2.lineTo(330, 463);
+    ctx2.lineTo(420, 456 - wave * 0.6);
+    ctx2.lineTo(505, 462 + wave * 0.3);
+    ctx2.lineTo(594, 457);
+    ctx2.lineTo(680, 462 - wave * 0.5);
+    ctx2.lineTo(800, 457 + wave * 0.7);
+    ctx2.stroke();
+    ctx2.restore();
+  }
+
+  drawCracks(ctx) {
+    const cracks = [
+      [[62, 151], [71, 166], [67, 178], [79, 190]],
+      [[708, 148], [695, 165], [702, 181], [690, 197]],
+      [[116, 410], [127, 395], [122, 383], [136, 369]],
+      [[661, 413], [649, 399], [654, 386], [641, 370]],
+      [[376, 126], [383, 139], [377, 151]]
+    ];
+    ctx.save();
+    for (const crack of cracks) {
+      ctx.beginPath();
+      crack.forEach(([x, y], index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.strokeStyle = 'rgba(255, 88, 39, .22)';
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.strokeStyle = '#f26a36';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffc06a';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  updateAtmosphere(dt) {
+    for (const mote of this.ambientSmoke) {
+      mote.y -= mote.drift * dt;
+      mote.x += Math.sin(this.elapsed * 0.7 + mote.phase) * dt * 5;
+      if (mote.y < 130) {
+        mote.y = 435;
+        mote.x = (mote.x + 113) % WIDTH;
+      }
+    }
+  }
+
+  drawAtmosphere(ctx) {
+    ctx.save();
+    for (const mote of this.ambientSmoke) {
+      const flicker = 0.035 + (Math.sin(this.elapsed * 1.4 + mote.phase) + 1) * 0.018;
+      ctx.fillStyle = `rgba(204, 177, 158, ${flicker})`;
+      ctx.beginPath();
+      ctx.arc(mote.x, mote.y, mote.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const haze = ctx.createLinearGradient(0, 210, 0, 430);
+    haze.addColorStop(0, 'rgba(82, 54, 48, 0)');
+    haze.addColorStop(0.55, `rgba(126, 67, 47, ${0.025 + Math.sin(this.elapsed) * 0.008})`);
+    haze.addColorStop(1, 'rgba(82, 54, 48, 0)');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, 190, WIDTH, 260);
+    ctx.restore();
   }
 
   drawTrack(ctx) {
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 115, 59, .035)';
-    ctx.fillRect(36, FIELD.top + 4, FIELD.right - FIELD.left - 12, FIELD.bottom - FIELD.top - 8);
-    ctx.strokeStyle = 'rgba(244, 182, 95, .15)';
-    ctx.setLineDash([3, 10]);
-    ctx.lineWidth = 1;
-    ctx.strokeRect(38, 120, 724, 340);
-    ctx.setLineDash([]);
-    const phase = (this.elapsed * this.conveyorFactor * 19) % 46;
-    ctx.strokeStyle = 'rgba(255, 139, 75, .09)';
-    for (let x = 45 - phase; x < 760; x += 46) {
-      ctx.beginPath();
-      ctx.moveTo(x, 125);
-      ctx.lineTo(x + 24, 125);
-      ctx.moveTo(x, 455);
-      ctx.lineTo(x + 24, 455);
-      ctx.stroke();
+    const beltPhase = (this.elapsed * this.conveyorFactor * 30) % 32;
+    for (const y of [136, 422]) {
+      ctx.fillStyle = '#14151a';
+      ctx.fillRect(38, y, 724, 22);
+      ctx.fillStyle = '#50403a';
+      ctx.fillRect(38, y, 724, 3);
+      ctx.fillStyle = '#382e30';
+      ctx.fillRect(38, y + 17, 724, 3);
+      ctx.fillStyle = '#26262a';
+      for (let x = 40 - beltPhase; x < 760; x += 32) {
+        ctx.fillRect(x, y + 4, 17, 12);
+        ctx.fillStyle = '#655046';
+        ctx.fillRect(x + 2, y + 4, 12, 2);
+        ctx.fillStyle = '#26262a';
+      }
+      ctx.fillStyle = '#f2763d';
+      ctx.fillRect(43, y + 8, 3, 3);
+      ctx.fillRect(754, y + 8, 3, 3);
     }
+    ctx.strokeStyle = 'rgba(255, 144, 74, .11)';
+    ctx.setLineDash([2, 16]);
+    ctx.strokeRect(39, 160, 722, 250);
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(208, 92, 52, .035)';
+    ctx.fillRect(41, 160, 718, 250);
     ctx.restore();
   }
 
