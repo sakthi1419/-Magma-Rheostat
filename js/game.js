@@ -15,9 +15,10 @@ export class Game {
     this.score = 0;
     this.lives = 3;
     this.levelIndex = 0;
-    this.rheostat = new Rheostat(LEVELS[0].targetResistance);
+    this.laneSystems = [];
+    this.rheostat = null;
     this.player = new Player(75, 285);
-    this.shadow = { x: 12, y: 285, armed: false, angle: 0 };
+    this.shadow = { x: 75, y: 285, armed: false, angle: 0 };
     this.elapsed = 0;
     this.flash = 0;
     this.toastTimer = 0;
@@ -37,7 +38,11 @@ export class Game {
 
   get level() { return LEVELS[this.levelIndex]; }
   get stations() {
-    return this.level.stations || [{ ...this.level.station, label: 'BASALT RHEOSTAT' }];
+    const configured = this.level.stations || [{ ...this.level.station, label: 'BASALT RHEOSTAT' }];
+    return configured.map((station) => ({
+      ...station,
+      laneId: station.laneId || this.laneSystems[0].id
+    }));
   }
   get resistance() { return this.rheostat.level; }
   get conveyorFactor() { return this.rheostat.conveyorSpeed; }
@@ -61,8 +66,18 @@ export class Game {
       warning: false,
       active: false
     }));
+    this.laneSystems = this.level.conveyors.map((conveyor, index) => {
+      const lane = { ...conveyor, id: conveyor.id || `lane-${index + 1}` };
+      return {
+        ...lane,
+        rheostat: new Rheostat(conveyor.targetResistance || this.level.targetResistance)
+      };
+    });
+    this.activeLaneId = this.laneSystems[0].id;
+    this.rheostat = this.laneSystems[0].rheostat;
     this.cargo = this.level.cargo.map((cargo) => ({
       ...cargo,
+      laneId: cargo.laneId || this.laneSystems[0].id,
       warningTimer: 0,
       collisionBrake: 0
     }));
@@ -70,8 +85,7 @@ export class Game {
     this.elapsed = 0;
     this.timeRemaining = this.level.timeLimit;
     this.player.respawn(this.level.startPosition);
-    this.shadow = { x: 12, y: this.player.y, armed: false, angle: 0 };
-    this.rheostat.reset(this.level.targetResistance);
+    this.shadow = { x: this.player.x, y: this.player.y, armed: false, angle: 0 };
   }
 
   start() {
@@ -86,27 +100,49 @@ export class Game {
     this.updateHud();
   }
 
-  tune(direction) {
+  tune(direction, laneId) {
     if (this.state !== 'playing') return;
-    const station = this.getNearestStation();
-    if (station.distance > 95) {
+    const nearest = this.getNearestStation();
+    const station = laneId
+      ? this.stations.find((item) => item.laneId === laneId)
+      : nearest.station;
+    const distance = Math.hypot(this.player.x - station.x, this.player.y - station.y);
+    if (distance > 95) {
       this.showToast('MOVE CLOSER TO THE RHEOSTAT');
       return;
     }
-    if (!this.rheostat.adjust(direction)) {
+    const lane = this.getLaneSystem(station.laneId);
+    this.activeLaneId = lane.id;
+    this.rheostat = lane.rheostat;
+    if (!lane.rheostat.adjust(direction)) {
       this.showToast(direction < 0 ? 'MINIMUM COIL RESISTANCE' : 'MAXIMUM COIL RESISTANCE');
       return;
     }
     this.updateHud();
-    this.burst(station.point.x, station.point.y - 20, '#ffc879');
+    this.burst(station.x, station.y - 20, '#ffc879');
     this.showToast(this.rheostat.targetMet ? 'RESISTANCE LOCKED · DRIVE OPTIMAL' : `${this.rheostat.resistanceBand} · MOTOR POWER ${Math.round(this.rheostat.powerOutput * 100)}%`);
   }
 
   getNearestStation() {
     return this.stations.reduce((nearest, station) => {
       const distance = Math.hypot(this.player.x - station.x, this.player.y - station.y);
-      return distance < nearest.distance ? { point: station, distance } : nearest;
-    }, { point: this.stations[0], distance: Infinity });
+      return distance < nearest.distance ? { station, distance } : nearest;
+    }, { station: this.stations[0], distance: Infinity });
+  }
+
+  getLaneSystem(laneId) {
+    return this.laneSystems.find((lane) => lane.id === laneId) || this.laneSystems[0];
+  }
+
+  getConveyorStates() {
+    return this.laneSystems.map((lane) => ({
+      id: lane.id,
+      y: lane.y,
+      direction: lane.direction,
+      width: lane.width,
+      height: lane.height,
+      speed: lane.rheostat.conveyorSpeed
+    }));
   }
 
   handleCanvasPointer(event) {
@@ -122,7 +158,7 @@ export class Game {
       this.showToast('MOVE CLOSER TO THE RHEOSTAT');
       return;
     }
-    this.tune(x < station.x ? -1 : 1);
+    this.tune(x < station.x ? -1 : 1, station.laneId);
   }
 
   update(dt, input) {
@@ -132,7 +168,7 @@ export class Game {
     this.collisionAlertTimer = Math.max(0, this.collisionAlertTimer - dt);
     if (this.toastTimer === 0) this.ui.toast.classList.remove('visible');
     this.updateAtmosphere(dt);
-    this.rheostat.update(dt);
+    for (const lane of this.laneSystems) lane.rheostat.update(dt);
     this.updateCargo(dt);
     this.updateRollers(dt);
     this.updateLavaHazards(dt);
@@ -146,7 +182,7 @@ export class Game {
       return;
     }
 
-    this.player.update(dt, input, this.conveyorFactor, this.getSolids(), this.level.conveyors);
+    this.player.update(dt, input, this.getSolids(), this.getConveyorStates());
     if (this.player.collidedWith && this.player.collidedWith.kind === 'cargo' && this.collisionAlertTimer === 0) {
       this.collisionAlertTimer = 1.1;
       this.collisionMessage = 'MOVING CRATE BLOCKS THE ROUTE';
@@ -230,7 +266,8 @@ export class Game {
     for (const cargo of this.cargo) {
       cargo.warningTimer = Math.max(0, cargo.warningTimer - dt);
       cargo.collisionBrake = Math.max(0, cargo.collisionBrake - dt * 0.28);
-      const speed = this.conveyorFactor * 40 * cargo.speedMultiplier * (1 - cargo.collisionBrake * 0.5);
+      const speed = this.getLaneSystem(cargo.laneId).rheostat.conveyorSpeed *
+        40 * cargo.speedMultiplier * (1 - cargo.collisionBrake * 0.5);
       cargo.x += cargo.direction * speed * dt;
       if (cargo.direction > 0 && cargo.x > 770) cargo.x = 30;
       if (cargo.direction < 0 && cargo.x < 30) cargo.x = 770;
@@ -239,7 +276,8 @@ export class Game {
       for (let second = first + 1; second < this.cargo.length; second += 1) {
         const a = this.cargo[first];
         const b = this.cargo[second];
-        if (a.direction !== b.direction || Math.abs(a.y - b.y) > (a.height + b.height) / 2) continue;
+        if (a.laneId !== b.laneId || a.direction !== b.direction ||
+          Math.abs(a.y - b.y) > (a.height + b.height) / 2) continue;
         if (Math.abs(a.x - b.x) >= (a.width + b.width) / 2) continue;
         const leading = a.direction > 0 ? (a.x > b.x ? a : b) : (a.x < b.x ? a : b);
         const trailing = leading === a ? b : a;
@@ -259,7 +297,11 @@ export class Game {
 
   updateRollers(dt) {
     for (const rock of this.rollers) {
-      rock.x += rock.direction * rock.speed * this.conveyorFactor * dt;
+      const lane = rock.laneId
+        ? this.getLaneSystem(rock.laneId)
+        : this.laneSystems.reduce((nearest, item) =>
+          Math.abs(item.y - rock.y) < Math.abs(nearest.y - rock.y) ? item : nearest, this.laneSystems[0]);
+      rock.x += rock.direction * rock.speed * lane.rheostat.conveyorSpeed * dt;
       if (rock.x < rock.minX || rock.x > rock.maxX) {
         rock.x = clamp(rock.x, rock.minX, rock.maxX);
         rock.direction *= -1;

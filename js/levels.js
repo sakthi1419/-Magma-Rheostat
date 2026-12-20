@@ -30,7 +30,7 @@ export const LEVELS = [
   {
     name: 'CALDERA SWITCHBACK',
     targetResistance: 7,
-    timeLimit: 72,
+    timeLimit: 58,
     requiredCells: 4,
     startPosition: { x: 72, y: 310 },
     ventCycle: 2.35,
@@ -61,21 +61,21 @@ export const LEVELS = [
       { x: 539, y: 350, width: 72, height: 20, phase: 2.1, cycle: 4.7 }
     ],
     conveyors: [
-      { y: 177, direction: 1, width: 724, height: 22 },
-      { y: 395, direction: -1, width: 724, height: 22 }
+      { id: 'upper', targetResistance: 4, y: 177, direction: 1, width: 724, height: 22 },
+      { id: 'lower', targetResistance: 8, y: 395, direction: -1, width: 724, height: 22 }
     ],
     cargo: [
-      { x: 115, y: 177, direction: 1, speedMultiplier: 1.24, width: 20, height: 14 },
-      { x: 465, y: 177, direction: 1, speedMultiplier: 0.78, width: 20, height: 14 },
-      { x: 705, y: 395, direction: -1, speedMultiplier: 1.2, width: 20, height: 14 },
-      { x: 345, y: 395, direction: -1, speedMultiplier: 0.76, width: 20, height: 14 }
+      { x: 115, y: 177, direction: 1, speedMultiplier: 1.24, width: 20, height: 14, laneId: 'upper' },
+      { x: 465, y: 177, direction: 1, speedMultiplier: 0.78, width: 20, height: 14, laneId: 'upper' },
+      { x: 705, y: 395, direction: -1, speedMultiplier: 1.2, width: 20, height: 14, laneId: 'lower' },
+      { x: 345, y: 395, direction: -1, speedMultiplier: 0.76, width: 20, height: 14, laneId: 'lower' }
     ],
     cells: [
       { x: 148, y: 360 }, { x: 298, y: 300 }, { x: 504, y: 205 }, { x: 621, y: 355 }
     ],
     stations: [
-      { x: 300, y: 266, label: 'PRIMARY COIL' },
-      { x: 610, y: 304, label: 'RELAY COIL' }
+      { x: 300, y: 266, label: 'UPPER COIL', laneId: 'upper' },
+      { x: 610, y: 304, label: 'LOWER COIL', laneId: 'lower' }
     ],
     environment: 'deep-caldera'
   }

@@ -18,7 +18,7 @@ export class Player {
     this.recordHistory();
   }
 
-  update(dt, input, conveyorFactor, colliders, conveyors) {
+  update(dt, input, colliders, conveyors) {
     let dx = Number(input.right) - Number(input.left);
     let dy = Number(input.down) - Number(input.up);
     const magnitude = Math.hypot(dx, dy);
@@ -30,8 +30,8 @@ export class Player {
         : (dy > 0 ? 'down' : 'up');
     }
 
-    const beltDirection = this.getBeltDirection(conveyors);
-    const targetSpeed = this.maxSpeed * conveyorFactor;
+    const belt = this.getBelt(conveyors);
+    const targetSpeed = this.maxSpeed;
     if (magnitude > 0) {
       this.vx = approach(this.vx, dx * targetSpeed, this.acceleration * dt);
       this.vy = approach(this.vy, dy * targetSpeed, this.acceleration * dt);
@@ -41,7 +41,7 @@ export class Player {
       this.vy *= drag;
     }
 
-    const beltSpeed = beltDirection ? (conveyorFactor - 0.835) * 55 * beltDirection : 0;
+    const beltSpeed = belt ? (belt.speed - 0.835) * 55 * belt.direction : 0;
     this.moveAndCollide((this.vx + beltSpeed) * dt, this.vy * dt, colliders);
     this.invulnerable = Math.max(0, this.invulnerable - dt);
     this.historyTime += dt;
@@ -57,9 +57,8 @@ export class Player {
     }
   }
 
-  getBeltDirection(conveyors) {
-    const belt = conveyors.find((conveyor) => Math.abs(this.y - conveyor.y) <= conveyor.height / 2 + 3);
-    return belt ? belt.direction : 0;
+  getBelt(conveyors) {
+    return conveyors.find((conveyor) => Math.abs(this.y - conveyor.y) <= conveyor.height / 2 + 3);
   }
 
   moveAndCollide(dx, dy, colliders) {
