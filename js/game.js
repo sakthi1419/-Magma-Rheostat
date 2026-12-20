@@ -358,7 +358,9 @@ export class Game {
     this.ui.resistanceBand.textContent = this.rheostat.resistanceBand;
     this.ui.resistanceBand.dataset.band = this.rheostat.bandCode;
     this.ui.objectiveCount.textContent = `EMBER CELLS ${collected} / ${this.level.requiredCells}`;
-    this.ui.objectiveHelp.textContent = collected === this.level.requiredCells ? 'GATE OPEN · REACH THE EXIT' : 'COLLECT CELLS TO OPEN THE GATE';
+    this.ui.objectiveHelp.textContent = collected === this.level.requiredCells
+      ? 'GATE OPEN · REACH THE EXIT'
+      : (this.level.tutorial ? 'TUNE COIL · COLLECT CELLS · AVOID HAZARDS' : 'COLLECT CELLS TO OPEN THE GATE');
     const seconds = Math.ceil(this.timeRemaining);
     this.ui.timeRemaining.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
     this.ui.timeRemaining.dataset.urgent = seconds <= 15 ? 'true' : 'false';

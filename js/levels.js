@@ -28,12 +28,12 @@ export const LEVELS = [
     station: { x: 410, y: 270 }
   },
   {
-    name: 'FURNACE RUN',
+    name: 'CALDERA SWITCHBACK',
     targetResistance: 7,
-    timeLimit: 85,
+    timeLimit: 72,
     requiredCells: 4,
-    startPosition: { x: 75, y: 285 },
-    ventCycle: 2.7,
+    startPosition: { x: 72, y: 310 },
+    ventCycle: 2.35,
     vents: [
       { x: 195, y: 365, phase: 1.4 },
       { x: 322, y: 190, phase: 0.3 },
@@ -45,6 +45,12 @@ export const LEVELS = [
       { x: 430, y: 228, width: 36, height: 42 },
       { x: 570, y: 306, width: 42, height: 30 },
       { x: 680, y: 370, width: 30, height: 34 }
+    ],
+    barriers: [
+      { x: 356, y: 218, width: 18, height: 76 },
+      { x: 356, y: 337, width: 18, height: 66 },
+      { x: 466, y: 168, width: 18, height: 66 },
+      { x: 466, y: 286, width: 18, height: 82 }
     ],
     rollers: [
       { x: 360, y: 330, minX: 324, maxX: 480, speed: 42, direction: 1, radius: 12 },
@@ -67,6 +73,10 @@ export const LEVELS = [
     cells: [
       { x: 148, y: 360 }, { x: 298, y: 300 }, { x: 504, y: 205 }, { x: 621, y: 355 }
     ],
-    station: { x: 410, y: 270 }
+    stations: [
+      { x: 300, y: 266, label: 'PRIMARY COIL' },
+      { x: 610, y: 304, label: 'RELAY COIL' }
+    ],
+    environment: 'deep-caldera'
   }
 ];
