@@ -57,7 +57,7 @@
 
         <div class="instrument-row">
           <div class="instrument">
-            <div class="instrument-label"><span>COIL RESISTANCE</span><strong id="resistance-value">04 <small>Ω</small> <em id="resistance-percent">33%</em></strong></div>
+            <div class="instrument-label"><span>COIL RESISTANCE · <b id="active-lane-name">MAIN LANE</b></span><strong id="resistance-value">04 <small>Ω</small> <em id="resistance-percent">33%</em></strong></div>
             <div class="meter"><div class="meter-fill" id="resistance-meter"></div><span class="meter-target" id="resistance-target"></span></div>
             <div class="instrument-foot resistance-state">
               <span>Q / E OR CLICK KNOB</span><strong id="resistance-band" data-band="low">LOW RESISTANCE</strong>
@@ -68,6 +68,18 @@
             <div class="instrument-label"><span>CONVEYOR DRIVE</span><strong id="speed-value">0.0 <small>×</small></strong></div>
             <div class="speed-track"><div class="speed-fill" id="speed-meter"></div></div>
             <div class="instrument-foot"><span>MOTOR POWER <b id="motor-power">100%</b></span><span id="drive-state">TARGET LOCKED</span></div>
+          </div>
+          <div class="dual-lane-readout" id="dual-lane-readout" hidden>
+            <div class="lane-speed-card" data-lane="upper">
+              <span>UPPER BELT · <b id="upper-resistance">04 Ω</b></span>
+              <strong id="upper-speed">1.2×</strong>
+              <small id="upper-motor-state">MOTOR READY</small>
+            </div>
+            <div class="lane-speed-card" data-lane="lower">
+              <span>LOWER BELT · <b id="lower-resistance">08 Ω</b></span>
+              <strong id="lower-speed">0.9×</strong>
+              <small id="lower-motor-state">MOTOR READY</small>
+            </div>
           </div>
           <div class="objective">
             <span class="objective-icon" aria-hidden="true">✦</span>

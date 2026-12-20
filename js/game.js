@@ -395,15 +395,17 @@ export class Game {
   updateHud() {
     const collected = this.cells.filter((cell) => cell.collected).length;
     const percent = this.rheostat.adjustment * 100;
+    const activeStation = this.stations.find((station) => station.laneId === this.activeLaneId);
     this.ui.levelName.textContent = this.level.name;
     this.ui.levelNumber.innerHTML = `${String(this.levelIndex + 1).padStart(2, '0')} <small>/ 02</small>`;
     this.ui.score.textContent = String(this.score).padStart(6, '0');
     this.ui.lives.textContent = `${'◆ '.repeat(this.lives).trim()}${this.lives === 0 ? '—' : ''}`;
     this.ui.resistanceValue.innerHTML = `${String(this.resistance).padStart(2, '0')} <small>Ω</small>`;
     this.ui.resistancePercent.textContent = `${Math.round(this.rheostat.adjustment * 100)}%`;
+    this.ui.activeLaneName.textContent = activeStation ? activeStation.label : 'MAIN LANE';
     this.ui.resistanceMeter.style.width = `${percent}%`;
-    this.ui.resistanceTarget.style.left = `${((this.level.targetResistance - 1) / 9) * 100}%`;
-    this.ui.targetLabel.textContent = `TARGET ${String(this.level.targetResistance).padStart(2, '0')} Ω`;
+    this.ui.resistanceTarget.style.left = `${((this.rheostat.target - 1) / 9) * 100}%`;
+    this.ui.targetLabel.textContent = `TARGET ${String(this.rheostat.target).padStart(2, '0')} Ω`;
     this.ui.speedValue.innerHTML = `${this.state === 'playing' ? this.conveyorFactor.toFixed(1) : '0.0'} <small>×</small>`;
     this.ui.speedMeter.style.width = `${this.state === 'playing' ? (this.conveyorFactor / 1.42) * 100 : 0}%`;
     this.ui.motorPower.textContent = `${Math.round(this.rheostat.powerOutput * 100)}%`;
@@ -412,6 +414,19 @@ export class Game {
       : (this.rheostat.targetMet ? 'TARGET LOCKED' : this.rheostat.operatingState.toUpperCase().replace('-', ' '));
     this.ui.resistanceBand.textContent = this.rheostat.resistanceBand;
     this.ui.resistanceBand.dataset.band = this.rheostat.bandCode;
+    this.ui.dualLaneReadout.hidden = this.laneSystems.length < 2;
+    if (this.laneSystems.length > 1) {
+      const upper = this.getLaneSystem('upper').rheostat;
+      const lower = this.getLaneSystem('lower').rheostat;
+      this.ui.upperResistance.textContent = `${String(upper.level).padStart(2, '0')} Ω`;
+      this.ui.upperSpeed.textContent = `${upper.conveyorSpeed.toFixed(1)}×`;
+      this.ui.upperMotorState.textContent = `${Math.round(upper.powerOutput * 100)}% POWER · ${upper.operatingState.toUpperCase().replace('-', ' ')}`;
+      this.ui.lowerResistance.textContent = `${String(lower.level).padStart(2, '0')} Ω`;
+      this.ui.lowerSpeed.textContent = `${lower.conveyorSpeed.toFixed(1)}×`;
+      this.ui.lowerMotorState.textContent = `${Math.round(lower.powerOutput * 100)}% POWER · ${lower.operatingState.toUpperCase().replace('-', ' ')}`;
+      this.ui.upperSpeed.closest('.lane-speed-card').dataset.active = this.activeLaneId === 'upper' ? 'true' : 'false';
+      this.ui.lowerSpeed.closest('.lane-speed-card').dataset.active = this.activeLaneId === 'lower' ? 'true' : 'false';
+    }
     this.ui.objectiveCount.textContent = `EMBER CELLS ${collected} / ${this.level.requiredCells}`;
     this.ui.objectiveHelp.textContent = collected === this.level.requiredCells
       ? 'GATE OPEN · REACH THE EXIT'
@@ -490,17 +505,18 @@ export class Game {
   }
 
   drawBackground(ctx) {
+    const advanced = this.level.environment === 'deep-caldera';
     const wall = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    wall.addColorStop(0, '#17171d');
-    wall.addColorStop(0.42, '#29201d');
-    wall.addColorStop(0.76, '#211916');
+    wall.addColorStop(0, advanced ? '#21151c' : '#17171d');
+    wall.addColorStop(0.42, advanced ? '#3a201c' : '#29201d');
+    wall.addColorStop(0.76, advanced ? '#301815' : '#211916');
     wall.addColorStop(1, '#100f13');
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    const glow = ctx.createRadialGradient(410, 340, 20, 410, 340, 430);
-    glow.addColorStop(0, 'rgba(255, 103, 42, .16)');
-    glow.addColorStop(0.58, 'rgba(194, 67, 34, .055)');
+    const glow = ctx.createRadialGradient(advanced ? 510 : 410, 340, 20, advanced ? 510 : 410, 340, 430);
+    glow.addColorStop(0, advanced ? 'rgba(255, 91, 37, .22)' : 'rgba(255, 103, 42, .16)');
+    glow.addColorStop(0.58, advanced ? 'rgba(196, 50, 34, .08)' : 'rgba(194, 67, 34, .055)');
     glow.addColorStop(1, 'rgba(8, 7, 11, .38)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 98, WIDTH, HEIGHT - 98);
@@ -508,6 +524,7 @@ export class Game {
     this.drawRockLayer(ctx);
     this.drawLavaChannel(ctx);
     this.drawCracks(ctx);
+    if (advanced) this.drawCalderaWalls(ctx);
 
     ctx.fillStyle = 'rgba(16, 15, 19, .94)';
     ctx.fillRect(0, 0, WIDTH, 101);
@@ -670,6 +687,59 @@ export class Game {
     ctx.restore();
   }
 
+  drawCalderaWalls(ctx) {
+    ctx.save();
+    for (const side of [0, 1]) {
+      ctx.save();
+      if (side) {
+        ctx.translate(WIDTH, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.fillStyle = 'rgba(14, 11, 16, .64)';
+      ctx.beginPath();
+      ctx.moveTo(0, 118);
+      ctx.lineTo(39, 132);
+      ctx.lineTo(28, 173);
+      ctx.lineTo(46, 209);
+      ctx.lineTo(25, 253);
+      ctx.lineTo(42, 295);
+      ctx.lineTo(19, 340);
+      ctx.lineTo(38, 390);
+      ctx.lineTo(15, 452);
+      ctx.lineTo(0, 460);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 82, 35, .6)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(18, 156);
+      ctx.lineTo(29, 184);
+      ctx.lineTo(17, 213);
+      ctx.lineTo(32, 242);
+      ctx.lineTo(16, 271);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 178, 78, .7)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(18, 156);
+      ctx.lineTo(29, 184);
+      ctx.lineTo(17, 213);
+      ctx.stroke();
+      ctx.fillStyle = '#4b2d27';
+      for (let y = 145; y < 430; y += 42) {
+        ctx.fillRect(4, y, 22, 7);
+        ctx.fillStyle = '#785044';
+        ctx.fillRect(7, y, 16, 2);
+        ctx.fillStyle = '#4b2d27';
+      }
+      ctx.restore();
+    }
+    ctx.fillStyle = 'rgba(255, 98, 43, .14)';
+    ctx.fillRect(0, 117, WIDTH, 2);
+    ctx.fillRect(0, 428, WIDTH, 3);
+    ctx.restore();
+  }
+
   updateAtmosphere(dt) {
     for (const mote of this.ambientSmoke) {
       mote.y -= mote.drift * dt;
@@ -701,10 +771,11 @@ export class Game {
 
   drawTrack(ctx) {
     ctx.save();
-    for (const belt of this.level.conveyors) {
+    for (const belt of this.laneSystems) {
       const { y, direction, width, height } = belt;
       const top = y - height / 2;
-      const beltPhase = (this.elapsed * this.conveyorFactor * 30 * direction) % 32;
+      const beltSpeed = belt.rheostat.conveyorSpeed;
+      const beltPhase = (this.elapsed * beltSpeed * 30 * direction) % 32;
       ctx.fillStyle = '#14151a';
       ctx.fillRect(38, top, width, height);
       ctx.fillStyle = '#50403a';
@@ -736,6 +807,26 @@ export class Game {
     ctx.setLineDash([]);
     ctx.fillStyle = 'rgba(208, 92, 52, .035)';
     ctx.fillRect(41, 160, 718, 250);
+    ctx.restore();
+  }
+
+  drawBarrier(ctx, barrier) {
+    const { x, y, width, height } = barrier;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, .45)';
+    ctx.fillRect(x - width / 2 + 5, y - height / 2 + 5, width, height);
+    ctx.fillStyle = '#211e25';
+    ctx.fillRect(x - width / 2, y - height / 2, width, height);
+    ctx.fillStyle = '#484147';
+    ctx.fillRect(x - width / 2, y - height / 2, width, 5);
+    ctx.fillStyle = '#342d31';
+    for (let offset = 8; offset < height; offset += 16) {
+      ctx.fillRect(x - width / 2 + 2, y - height / 2 + offset, width - 4, 3);
+    }
+    ctx.fillStyle = '#f1733d';
+    ctx.fillRect(x - 1, y - height / 2 + 17, 2, Math.min(20, height - 18));
+    ctx.fillStyle = '#ffbd6b';
+    ctx.fillRect(x - 1, y - height / 2 + 20, 1, Math.min(11, height - 21));
     ctx.restore();
   }
 
@@ -845,7 +936,7 @@ export class Game {
   drawStation(ctx, station) {
     const { x, y } = station;
     const nearby = Math.hypot(this.player.x - x, this.player.y - y) < 95;
-    this.rheostat.draw(ctx, x, y, this.elapsed, nearby, station.label);
+    this.getLaneSystem(station.laneId).rheostat.draw(ctx, x, y, this.elapsed, nearby, station.label);
   }
 
   drawExit(ctx) {
