@@ -36,6 +36,9 @@ export class Game {
   }
 
   get level() { return LEVELS[this.levelIndex]; }
+  get stations() {
+    return this.level.stations || [{ ...this.level.station, label: 'BASALT RHEOSTAT' }];
+  }
   get resistance() { return this.rheostat.level; }
   get conveyorFactor() { return this.rheostat.conveyorSpeed; }
 
@@ -50,6 +53,7 @@ export class Game {
       dangerRadius: 38
     }));
     this.obstacles = this.level.obstacles.map((obstacle) => ({ ...obstacle }));
+    this.barriers = this.level.barriers || [];
     this.rollers = this.level.rollers.map((rock) => ({ ...rock }));
     this.lavaHazards = this.level.lavaHazards.map((hazard) => ({
       ...hazard,
@@ -84,8 +88,8 @@ export class Game {
 
   tune(direction) {
     if (this.state !== 'playing') return;
-    const distance = Math.hypot(this.player.x - this.level.station.x, this.player.y - this.level.station.y);
-    if (distance > 95) {
+    const station = this.getNearestStation();
+    if (station.distance > 95) {
       this.showToast('MOVE CLOSER TO THE RHEOSTAT');
       return;
     }
@@ -94,8 +98,15 @@ export class Game {
       return;
     }
     this.updateHud();
-    this.burst(this.level.station.x, this.level.station.y - 20, '#ffc879');
+    this.burst(station.point.x, station.point.y - 20, '#ffc879');
     this.showToast(this.rheostat.targetMet ? 'RESISTANCE LOCKED · DRIVE OPTIMAL' : `${this.rheostat.resistanceBand} · MOTOR POWER ${Math.round(this.rheostat.powerOutput * 100)}%`);
+  }
+
+  getNearestStation() {
+    return this.stations.reduce((nearest, station) => {
+      const distance = Math.hypot(this.player.x - station.x, this.player.y - station.y);
+      return distance < nearest.distance ? { point: station, distance } : nearest;
+    }, { point: this.stations[0], distance: Infinity });
   }
 
   handleCanvasPointer(event) {
@@ -103,8 +114,9 @@ export class Game {
     const bounds = this.canvas.getBoundingClientRect();
     const x = (event.clientX - bounds.left) * WIDTH / bounds.width;
     const y = (event.clientY - bounds.top) * HEIGHT / bounds.height;
-    const station = this.level.station;
-    if (Math.abs(x - station.x) > 62 || y < station.y - 39 || y > station.y + 49) return;
+    const station = this.stations.find((item) =>
+      Math.abs(x - item.x) <= 62 && y >= item.y - 39 && y <= item.y + 49);
+    if (!station) return;
     const distance = Math.hypot(this.player.x - station.x, this.player.y - station.y);
     if (distance > 95) {
       this.showToast('MOVE CLOSER TO THE RHEOSTAT');
@@ -205,9 +217,10 @@ export class Game {
 
   getSolids() {
     return [
-      { ...this.level.station, radius: 34, kind: 'station' },
+      ...this.stations.map((station) => ({ ...station, radius: 34, kind: 'station' })),
       ...this.vents.map((vent) => ({ x: vent.x, y: vent.y, radius: 18, kind: 'vent' })),
       ...this.obstacles.map((obstacle) => ({ ...obstacle, kind: 'rock' })),
+      ...this.barriers.map((barrier) => ({ ...barrier, kind: 'barrier' })),
       ...this.rollers.map((rock) => ({ ...rock, kind: 'roller' })),
       ...this.cargo.map((cargo) => ({ ...cargo, kind: 'cargo' }))
     ];
@@ -419,7 +432,8 @@ export class Game {
     for (const rock of this.rollers) this.drawRoller(ctx, rock);
     this.drawAtmosphere(ctx);
     for (const obstacle of this.obstacles) this.drawObstacle(ctx, obstacle);
-    this.drawStation(ctx);
+    for (const barrier of this.barriers) this.drawBarrier(ctx, barrier);
+    for (const station of this.stations) this.drawStation(ctx, station);
     this.drawExit(ctx);
     for (const vent of this.vents) this.drawVent(ctx, vent);
     this.drawVentParticles(ctx);
@@ -786,10 +800,10 @@ export class Game {
     ctx.restore();
   }
 
-  drawStation(ctx) {
-    const { x, y } = this.level.station;
+  drawStation(ctx, station) {
+    const { x, y } = station;
     const nearby = Math.hypot(this.player.x - x, this.player.y - y) < 95;
-    this.rheostat.draw(ctx, x, y, this.elapsed, nearby);
+    this.rheostat.draw(ctx, x, y, this.elapsed, nearby, station.label);
   }
 
   drawExit(ctx) {
