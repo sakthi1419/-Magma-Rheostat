@@ -57,15 +57,14 @@ export class Game {
       warning: false,
       active: false
     }));
-    this.cargo = [
-      { x: 115, y: 177, direction: 1, speedMultiplier: 1.24, width: 20, height: 14, warningTimer: 0, collisionBrake: 0 },
-      { x: 465, y: 177, direction: 1, speedMultiplier: 0.78, width: 20, height: 14, warningTimer: 0, collisionBrake: 0 },
-      { x: 705, y: 395, direction: -1, speedMultiplier: 1.2, width: 20, height: 14, warningTimer: 0, collisionBrake: 0 },
-      { x: 345, y: 395, direction: -1, speedMultiplier: 0.76, width: 20, height: 14, warningTimer: 0, collisionBrake: 0 }
-    ];
+    this.cargo = this.level.cargo.map((cargo) => ({
+      ...cargo,
+      warningTimer: 0,
+      collisionBrake: 0
+    }));
     this.ventParticles = [];
     this.elapsed = 0;
-    this.player.respawn();
+    this.player.respawn(this.level.startPosition);
     this.shadow = { x: 12, y: this.player.y, armed: false, angle: 0 };
     this.rheostat.reset(this.level.targetResistance);
   }
@@ -128,7 +127,7 @@ export class Game {
     this.updateVentParticles(dt);
     if (this.state !== 'playing') return;
 
-    this.player.update(dt, input, this.conveyorFactor, this.getSolids());
+    this.player.update(dt, input, this.conveyorFactor, this.getSolids(), this.level.conveyors);
     if (this.player.collidedWith && this.player.collidedWith.kind === 'cargo' && this.collisionAlertTimer === 0) {
       this.collisionAlertTimer = 1.1;
       this.showToast('MOVING CRATE BLOCKS THE BELT · TIME YOUR CROSSING');
@@ -280,7 +279,7 @@ export class Game {
     if (ventHit || lavaHit || rollerHit || shadowHit) {
       this.lives -= 1;
       this.flash = 0.35;
-      this.player.respawn();
+      this.player.respawn(this.level.startPosition);
       this.shadow = { x: 12, y: this.player.y, armed: false, angle: 0 };
       this.burst(75, 285, '#ff6848');
       if (this.lives <= 0) {
@@ -588,24 +587,34 @@ export class Game {
 
   drawTrack(ctx) {
     ctx.save();
-    const beltPhase = (this.elapsed * this.conveyorFactor * 30) % 32;
-    for (const y of [166, 384]) {
+    for (const belt of this.level.conveyors) {
+      const { y, direction, width, height } = belt;
+      const top = y - height / 2;
+      const beltPhase = (this.elapsed * this.conveyorFactor * 30 * direction) % 32;
       ctx.fillStyle = '#14151a';
-      ctx.fillRect(38, y, 724, 22);
+      ctx.fillRect(38, top, width, height);
       ctx.fillStyle = '#50403a';
-      ctx.fillRect(38, y, 724, 3);
+      ctx.fillRect(38, top, width, 3);
       ctx.fillStyle = '#382e30';
-      ctx.fillRect(38, y + 17, 724, 3);
+      ctx.fillRect(38, top + height - 5, width, 3);
       ctx.fillStyle = '#26262a';
       for (let x = 40 - beltPhase; x < 760; x += 32) {
-        ctx.fillRect(x, y + 4, 17, 12);
+        ctx.fillRect(x, top + 4, 17, height - 10);
         ctx.fillStyle = '#655046';
-        ctx.fillRect(x + 2, y + 4, 12, 2);
-        ctx.fillStyle = '#26262a';
+        ctx.fillRect(x + 2, top + 4, 12, 2);
+        ctx.fillStyle = '#a06b49';
+        ctx.beginPath();
+        const arrowX = x + 7;
+        ctx.moveTo(arrowX - 2 * direction, y - 3);
+        ctx.lineTo(arrowX + 2 * direction, y);
+        ctx.lineTo(arrowX - 2 * direction, y + 3);
+        ctx.strokeStyle = '#a06b49';
+        ctx.lineWidth = 1;
+        ctx.stroke();
       }
       ctx.fillStyle = '#f2763d';
-      ctx.fillRect(43, y + 8, 3, 3);
-      ctx.fillRect(754, y + 8, 3, 3);
+      ctx.fillRect(43, y - 1, 3, 3);
+      ctx.fillRect(754, y - 1, 3, 3);
     }
     ctx.strokeStyle = 'rgba(255, 144, 74, .11)';
     ctx.setLineDash([2, 16]);

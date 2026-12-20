@@ -1,26 +1,26 @@
 export const LEVELS = [
   {
-    name: 'BASALT CAUSEWAY',
+    name: 'TUTORIAL: BASALT CAUSEWAY',
     targetResistance: 4,
+    timeLimit: 120,
     requiredCells: 3,
-    shadowSpeed: 38,
-    ventCycle: 3.2,
+    startPosition: { x: 75, y: 285 },
+    tutorial: true,
+    ventCycle: 8.5,
     vents: [
-      { x: 255, y: 205, phase: 0.1 },
-      { x: 430, y: 375, phase: 1.8 },
-      { x: 602, y: 230, phase: 2.5 }
+      { x: 652, y: 252, phase: 0.6 }
     ],
     obstacles: [
-      { x: 284, y: 282, width: 34, height: 30 },
-      { x: 543, y: 312, width: 42, height: 34 },
-      { x: 686, y: 258, width: 28, height: 38 }
+      { x: 278, y: 312, width: 38, height: 32 },
+      { x: 532, y: 272, width: 34, height: 28 }
     ],
-    rollers: [
-      { x: 445, y: 329, minX: 386, maxX: 568, speed: 34, direction: 1, radius: 11 }
+    rollers: [],
+    lavaHazards: [],
+    conveyors: [
+      { y: 395, direction: 1, width: 724, height: 22 }
     ],
-    lavaHazards: [
-      { x: 184, y: 326, width: 64, height: 18, phase: 0.4, cycle: 5.2 },
-      { x: 641, y: 223, width: 58, height: 18, phase: 2.4, cycle: 5.2 }
+    cargo: [
+      { x: 590, y: 395, direction: 1, speedMultiplier: 0.78, width: 20, height: 14 }
     ],
     cells: [
       { x: 154, y: 210 }, { x: 364, y: 385 }, { x: 583, y: 350 }
@@ -30,8 +30,9 @@ export const LEVELS = [
   {
     name: 'FURNACE RUN',
     targetResistance: 7,
+    timeLimit: 85,
     requiredCells: 4,
-    shadowSpeed: 50,
+    startPosition: { x: 75, y: 285 },
     ventCycle: 2.7,
     vents: [
       { x: 195, y: 365, phase: 1.4 },
@@ -52,6 +53,16 @@ export const LEVELS = [
     lavaHazards: [
       { x: 212, y: 226, width: 68, height: 18, phase: 1.2, cycle: 4.7 },
       { x: 539, y: 350, width: 72, height: 20, phase: 2.1, cycle: 4.7 }
+    ],
+    conveyors: [
+      { y: 177, direction: 1, width: 724, height: 22 },
+      { y: 395, direction: -1, width: 724, height: 22 }
+    ],
+    cargo: [
+      { x: 115, y: 177, direction: 1, speedMultiplier: 1.24, width: 20, height: 14 },
+      { x: 465, y: 177, direction: 1, speedMultiplier: 0.78, width: 20, height: 14 },
+      { x: 705, y: 395, direction: -1, speedMultiplier: 1.2, width: 20, height: 14 },
+      { x: 345, y: 395, direction: -1, speedMultiplier: 0.76, width: 20, height: 14 }
     ],
     cells: [
       { x: 148, y: 360 }, { x: 298, y: 300 }, { x: 504, y: 205 }, { x: 621, y: 355 }

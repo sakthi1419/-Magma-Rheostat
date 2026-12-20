@@ -31,7 +31,14 @@
             <div class="stat"><span>SCORE</span><strong id="score">000000</strong></div>
             <div class="stat"><span>RUN</span><strong id="level-number">01 <small>/ 02</small></strong></div>
             <div class="stat lives-stat"><span>HEAT SHIELDS</span><strong id="lives">◆ ◆ ◆</strong></div>
+            <div class="stat timer-stat"><span>HEAT WINDOW</span><strong id="time-remaining">01:30</strong></div>
           </div>
+        </div>
+
+        <div class="live-status" aria-label="Live game status">
+          <div class="live-status-item" id="collision-status" data-status="clear"><span class="status-spark">◆</span><b>ROUTE CLEAR</b></div>
+          <div class="live-status-item" id="shadow-status" data-status="safe"><span class="status-spark">◆</span><b>SHADOW TRACE IN 3.0S</b></div>
+          <div class="live-status-item" id="vent-status" data-status="safe"><span class="status-spark">◆</span><b>VENTS IDLE</b></div>
         </div>
 
         <div class="canvas-wrap">
@@ -50,7 +57,7 @@
 
         <div class="instrument-row">
           <div class="instrument">
-            <div class="instrument-label"><span>COIL RESISTANCE</span><strong id="resistance-value">04 <small>Ω</small></strong></div>
+            <div class="instrument-label"><span>COIL RESISTANCE</span><strong id="resistance-value">04 <small>Ω</small> <em id="resistance-percent">33%</em></strong></div>
             <div class="meter"><div class="meter-fill" id="resistance-meter"></div><span class="meter-target" id="resistance-target"></span></div>
             <div class="instrument-foot resistance-state">
               <span>Q / E OR CLICK KNOB</span><strong id="resistance-band" data-band="low">LOW RESISTANCE</strong>
