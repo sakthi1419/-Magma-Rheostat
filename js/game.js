@@ -42,6 +42,7 @@ export class Game {
     this.levelIndex = index;
     this.cells = this.level.cells.map((cell) => ({ ...cell, collected: false }));
     this.vents = this.level.vents.map((vent) => ({ ...vent, phase: vent.phase, erupting: false }));
+    this.obstacles = this.level.obstacles.map((obstacle) => ({ ...obstacle }));
     this.elapsed = 0;
     this.player.respawn();
     this.shadow = { x: 12, y: this.player.y };
@@ -80,7 +81,7 @@ export class Game {
     this.updateAtmosphere(dt);
     if (this.state !== 'playing') return;
 
-    this.player.update(dt, input, this.conveyorFactor);
+    this.player.update(dt, input, this.conveyorFactor, this.getSolids());
     const speed = this.level.shadowSpeed * (this.resistance === this.level.targetResistance ? 0.7 : 1.25);
     const dx = this.player.x - this.shadow.x;
     const dy = this.player.y - this.shadow.y;
@@ -102,6 +103,14 @@ export class Game {
       vent.erupting = cyclePosition > this.level.ventCycle * 0.67 &&
         cyclePosition < this.level.ventCycle * 0.89;
     }
+  }
+
+  getSolids() {
+    return [
+      { ...this.level.station, radius: 24 },
+      ...this.vents.map((vent) => ({ x: vent.x, y: vent.y, radius: 18 })),
+      ...this.obstacles
+    ];
   }
 
   checkCells() {
@@ -196,12 +205,13 @@ export class Game {
     this.drawBackground(ctx);
     this.drawTrack(ctx);
     this.drawAtmosphere(ctx);
+    for (const obstacle of this.obstacles) this.drawObstacle(ctx, obstacle);
     this.drawStation(ctx);
     this.drawExit(ctx);
     for (const vent of this.vents) this.drawVent(ctx, vent);
     for (const cell of this.cells) if (!cell.collected) this.drawCell(ctx, cell);
     this.drawShadow(ctx);
-    this.drawPlayer(ctx);
+    this.player.draw(ctx, this.elapsed);
     this.drawParticles(ctx);
     if (this.flash > 0) {
       ctx.fillStyle = `rgba(255, 75, 42, ${this.flash * 0.35})`;
@@ -422,7 +432,7 @@ export class Game {
   drawTrack(ctx) {
     ctx.save();
     const beltPhase = (this.elapsed * this.conveyorFactor * 30) % 32;
-    for (const y of [136, 422]) {
+    for (const y of [166, 384]) {
       ctx.fillStyle = '#14151a';
       ctx.fillRect(38, y, 724, 22);
       ctx.fillStyle = '#50403a';
@@ -446,6 +456,24 @@ export class Game {
     ctx.setLineDash([]);
     ctx.fillStyle = 'rgba(208, 92, 52, .035)';
     ctx.fillRect(41, 160, 718, 250);
+    ctx.restore();
+  }
+
+  drawObstacle(ctx, obstacle) {
+    const { x, y, width, height } = obstacle;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, .45)';
+    ctx.fillRect(x - width / 2 + 5, y - height / 2 + 6, width, height);
+    ctx.fillStyle = '#28272d';
+    ctx.fillRect(x - width / 2, y - height / 2 + 4, width, height - 4);
+    ctx.fillStyle = '#4a4244';
+    ctx.fillRect(x - width / 2 + 4, y - height / 2, width - 8, 5);
+    ctx.fillStyle = '#38363d';
+    ctx.fillRect(x - width / 2 + 2, y - height / 2 + 5, width - 4, 4);
+    ctx.fillStyle = '#9b4931';
+    ctx.fillRect(x + width / 2 - 7, y + height / 2 - 5, 4, 2);
+    ctx.fillStyle = '#f4793c';
+    ctx.fillRect(x + width / 2 - 5, y + height / 2 - 4, 2, 1);
     ctx.restore();
   }
 
@@ -541,23 +569,6 @@ export class Game {
     ctx.beginPath(); ctx.arc(this.shadow.x, this.shadow.y, 40, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(10, 7, 14, .8)';
     ctx.beginPath(); ctx.ellipse(this.shadow.x, this.shadow.y, 14, 9, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  }
-
-  drawPlayer(ctx) {
-    if (this.player.invulnerable > 0 && Math.floor(this.elapsed * 12) % 2 === 0) return;
-    const { x, y } = this.player;
-    ctx.save();
-    ctx.fillStyle = 'rgba(255, 100, 54, .23)';
-    ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fa7549';
-    ctx.strokeStyle = '#ffd098';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(x, y, this.player.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fff2d1';
-    ctx.beginPath(); ctx.arc(x + 3, y - 2, 3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffad65';
-    ctx.beginPath(); ctx.ellipse(x - 1, y + 9, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
