@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#100e13">
+    <meta name="description" content="Tune the basalt rheostat, outrun the living shadow, and cross the Magma Run.">
+    <title>Magma Rheostat — G1420</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="cabinet">
+      <header class="masthead">
+        <a class="brand" href="#" aria-label="Magma Rheostat home">
+          <span class="brand-mark" aria-hidden="true">M</span>
+          <span class="brand-copy">
+            <span class="eyebrow">ARCADE PROTOCOL <b>G1420</b></span>
+            <span class="brand-title">MAGMA <i>RHEOSTAT</i></span>
+          </span>
+        </a>
+        <div class="status-chip"><span class="live-dot"></span> CORE ONLINE</div>
+      </header>
+
+      <section class="game-shell" aria-label="Magma Rheostat game">
+        <div class="game-topline">
+          <div class="level-readout">
+            <span class="eyebrow">CURRENT SECTOR</span>
+            <strong id="level-name">BASALT CAUSEWAY</strong>
+          </div>
+          <div class="top-stats">
+            <div class="stat"><span>SCORE</span><strong id="score">000000</strong></div>
+            <div class="stat"><span>RUN</span><strong id="level-number">01 <small>/ 02</small></strong></div>
+            <div class="stat lives-stat"><span>HEAT SHIELDS</span><strong id="lives">◆ ◆ ◆</strong></div>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="game" width="800" height="500" aria-label="Game field. Use arrow keys or WASD to move."></canvas>
+          <div class="screen-overlay" id="overlay">
+            <div class="overlay-card">
+              <span class="eyebrow" id="overlay-kicker">SYSTEM READY · G1420</span>
+              <h1 id="overlay-title">THE CRUST<br><i>IS ALIVE.</i></h1>
+              <p id="overlay-copy">Tune the rheostat. Gather the ember cells.<br>Don't let the shadow catch your trail.</p>
+              <button id="start-button" type="button">IGNITE RUN <span aria-hidden="true">↗</span></button>
+              <span class="overlay-hint">PRESS ENTER TO START</span>
+            </div>
+          </div>
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="instrument-row">
+          <div class="instrument">
+            <div class="instrument-label"><span>COIL RESISTANCE</span><strong id="resistance-value">04 <small>Ω</small></strong></div>
+            <div class="meter"><div class="meter-fill" id="resistance-meter"></div><span class="meter-target" id="resistance-target"></span></div>
+            <div class="instrument-foot"><span>Q / E TO TUNE</span><span id="target-label">TARGET 04 Ω</span></div>
+          </div>
+          <div class="instrument speed-instrument">
+            <div class="instrument-label"><span>CONVEYOR DRIVE</span><strong id="speed-value">0.0 <small>×</small></strong></div>
+            <div class="speed-track"><div class="speed-fill" id="speed-meter"></div></div>
+            <div class="instrument-foot"><span>LOWER Ω = FASTER</span><span id="drive-state">STANDBY</span></div>
+          </div>
+          <div class="objective">
+            <span class="objective-icon" aria-hidden="true">✦</span>
+            <span><b id="objective-count">EMBER CELLS 0 / 3</b><small id="objective-help">COLLECT CELLS TO OPEN THE GATE</small></span>
+          </div>
+        </div>
+      </section>
+
+      <footer class="control-bar">
+        <div class="key-guide">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <i>MOVE</i></span>
+          <span><kbd>Q</kbd><kbd>E</kbd> <i>TUNE RESISTANCE</i></span>
+        </div>
+        <div class="footer-note"><span class="footer-flame">▲</span> VENTS ERUPT ON A CYCLE <span class="footer-divider">/</span> SHADOW FOLLOWS YOUR WAKE</div>
+        <span class="build-tag">MR · 1.0.0</span>
+      </footer>
+    </main>
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>
