@@ -19,8 +19,9 @@ export class Player {
   }
 
   update(dt, input, colliders, conveyors) {
-    let dx = Number(input.right) - Number(input.left);
-    let dy = Number(input.down) - Number(input.up);
+    const pressed = (direction) => input instanceof Set ? input.has(direction) : Boolean(input[direction]);
+    let dx = Number(pressed('right')) - Number(pressed('left'));
+    let dy = Number(pressed('down')) - Number(pressed('up'));
     const magnitude = Math.hypot(dx, dy);
     if (magnitude > 0) {
       dx /= magnitude;

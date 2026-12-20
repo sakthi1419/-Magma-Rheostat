@@ -7,11 +7,14 @@ const HEIGHT = 500;
 const SHADOW_DELAY = 3;
 
 export class Game {
-  constructor(canvas, ui, onStateChange) {
+  constructor(canvas, ui, onStateChange, audio, onLevelComplete) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.ui = ui;
     this.onStateChange = onStateChange;
+    this.onLevelComplete = onLevelComplete;
+    this.audio = audio;
+    this.reducedMotion = false;
     this.state = 'ready';
     this.score = 0;
     this.lives = 3;
@@ -20,6 +23,7 @@ export class Game {
     this.rheostat = null;
     this.player = new Player(75, 285);
     this.shadow = { x: 75, y: 285, armed: false, angle: 0 };
+    this.shadowWarningActive = false;
     this.elapsed = 0;
     this.flash = 0;
     this.toastTimer = 0;
@@ -96,16 +100,31 @@ export class Game {
     this.timeRemaining = this.level.timeLimit;
     this.player.respawn(this.level.startPosition);
     this.shadow = { x: this.player.x, y: this.player.y, armed: false, angle: 0 };
+    this.shadowWarningActive = false;
   }
 
-  start() {
+  start(levelIndex = this.levelIndex) {
     if (this.state === 'playing') return;
-    if (this.state === 'won' || this.state === 'lost' || this.state === 'timeout') {
+    if (this.state === 'won' || this.state === 'lost' || this.state === 'timeout' ||
+      this.state === 'level-clear' || levelIndex !== this.levelIndex) {
       this.score = 0;
       this.lives = 3;
-      this.setLevel(0);
+      this.setLevel(levelIndex);
     }
     this.state = 'playing';
+    this.audio.start();
+    this.audio.setConveyor(this.conveyorFactor, true);
+    this.onStateChange(this.state);
+    this.updateHud();
+  }
+
+  stop() {
+    this.score = 0;
+    this.lives = 3;
+    this.setLevel(0);
+    this.state = 'ready';
+    this.audio.setConveyor(0, false);
+    this.audio.stop();
     this.onStateChange(this.state);
     this.updateHud();
   }
@@ -129,6 +148,7 @@ export class Game {
       return;
     }
     this.updateHud();
+    this.audio.adjust(this.rheostat.level);
     this.burst(station.x, station.y - 20, '#ffc879');
     this.showToast(this.rheostat.targetMet ? 'RESISTANCE LOCKED · DRIVE OPTIMAL' : `${this.rheostat.resistanceBand} · MOTOR POWER ${Math.round(this.rheostat.powerOutput * 100)}%`);
   }
@@ -177,6 +197,10 @@ export class Game {
     this.toastTimer = Math.max(0, this.toastTimer - dt);
     this.collisionAlertTimer = Math.max(0, this.collisionAlertTimer - dt);
     if (this.toastTimer === 0) this.ui.toast.classList.remove('visible');
+    if (this.state !== 'playing') {
+      this.updateAtmosphere(dt);
+      return;
+    }
     this.updateAtmosphere(dt);
     for (const lane of this.laneSystems) lane.rheostat.update(dt);
     this.updateCargo(dt);
@@ -184,7 +208,8 @@ export class Game {
     this.updateLavaHazards(dt);
     this.updateVents(dt);
     this.updateVentParticles(dt);
-    if (this.state !== 'playing') return;
+    this.audio.setConveyor(this.laneSystems.reduce((fastest, lane) =>
+      Math.max(fastest, lane.rheostat.conveyorSpeed), 0), true);
     this.timeRemaining = Math.max(0, this.timeRemaining - dt);
     if (this.timeRemaining === 0) {
       this.finish('timeout');
@@ -211,6 +236,10 @@ export class Game {
       this.shadow.x = this.player.history[0].x;
       this.shadow.y = this.player.history[0].y;
     }
+    const shadowDistance = Math.hypot(this.player.x - this.shadow.x, this.player.y - this.shadow.y);
+    const shadowWarning = this.shadow.armed && shadowDistance < 115;
+    if (shadowWarning && !this.shadowWarningActive) this.audio.shadowWarning();
+    this.shadowWarningActive = shadowWarning;
 
     this.checkCells();
     this.updateLaneObjectives(dt);
@@ -232,7 +261,10 @@ export class Game {
       vent.eruptionProgress = vent.erupting
         ? (cyclePosition - eruptionStart) / (eruptionEnd - eruptionStart)
         : 0;
-      if (vent.erupting && !wasErupting) this.spawnVentParticles(vent);
+      if (vent.erupting && !wasErupting) {
+        this.spawnVentParticles(vent);
+        this.audio.vent();
+      }
     }
   }
 
@@ -303,6 +335,7 @@ export class Game {
           this.collisionAlertTimer = 1.4;
           this.collisionMessage = 'CARGO JAM · COIL SPEED TOO HIGH';
           this.showToast('CARGO JAM · ADJUST COIL TO CONTROL BELT FLOW');
+          this.audio.collision();
         }
       }
     }
@@ -324,10 +357,12 @@ export class Game {
 
   updateLavaHazards(dt) {
     for (const hazard of this.lavaHazards) {
+      const wasActive = hazard.active;
       hazard.phase += dt;
       const cyclePosition = hazard.phase % hazard.cycle;
       hazard.warning = cyclePosition > hazard.cycle * 0.48 && cyclePosition < hazard.cycle * 0.62;
       hazard.active = cyclePosition >= hazard.cycle * 0.62 && cyclePosition < hazard.cycle * 0.82;
+      if (hazard.active && !wasActive) this.audio.lava();
     }
   }
 
@@ -340,6 +375,41 @@ export class Game {
         this.burst(cell.x, cell.y, '#ffc469');
         this.showToast('EMBER CELL SECURED  +250');
       }
+    }
+  }
+
+  getLaneCollisionRisk(lane) {
+    const cargo = this.cargo.filter((item) => item.laneId === lane.id && item.direction === lane.direction);
+    if (cargo.length < 2) return Infinity;
+    const span = 740;
+    let soonestCollision = Infinity;
+    for (let first = 0; first < cargo.length; first += 1) {
+      for (let second = first + 1; second < cargo.length; second += 1) {
+        const a = cargo[first];
+        const b = cargo[second];
+        const along = (b.x - a.x) * lane.direction;
+        const trailing = along > 0 ? a : b;
+        const leading = trailing === a ? b : a;
+        const distance = along > 0 ? along : span + along;
+        const closingSpeed = (trailing.speedMultiplier - leading.speedMultiplier) *
+          lane.rheostat.conveyorSpeed * 40;
+        if (closingSpeed <= 0) continue;
+        const clearDistance = distance - (trailing.width + leading.width) / 2;
+        const timeToCollision = Math.max(0, clearDistance / closingSpeed);
+        soonestCollision = Math.min(soonestCollision, timeToCollision);
+      }
+    }
+    return soonestCollision;
+  }
+
+  updateLaneObjectives(dt) {
+    for (const objective of this.collisionObjectives) {
+      const lane = this.getLaneSystem(objective.laneId);
+      const safe = lane.rheostat.level >= objective.minimumResistance &&
+        lane.jamTimer <= 0 && this.getLaneCollisionRisk(lane) > 5;
+      objective.progress = safe
+        ? Math.min(objective.safeSeconds, objective.progress + dt)
+        : 0;
     }
   }
 
@@ -357,28 +427,43 @@ export class Game {
       this.lives -= 1;
       this.flash = 0.35;
       this.player.respawn(this.level.startPosition);
-      this.shadow = { x: 12, y: this.player.y, armed: false, angle: 0 };
-      this.burst(75, 285, '#ff6848');
+      this.shadow = { x: this.player.x, y: this.player.y, armed: false, angle: 0 };
+      this.shadowWarningActive = false;
+      this.audio.collision();
+      this.burst(this.player.x, this.player.y, '#ff6848');
+      const reason = lavaHit ? 'LAVA SURGE' : (rollerHit ? 'ROLLING BASALT' : (ventHit ? 'BASALT VENT' : 'TRAILING SHADOW'));
       if (this.lives <= 0) {
-        this.finish('lost');
+        this.finish('lost', reason);
       } else {
         this.showToast(lavaHit ? 'LAVA SURGE · SHIELD LOST' : (rollerHit ? 'ROLLING BASALT · SHIELD LOST' : (ventHit ? 'VENT STRIKE · SHIELD LOST' : 'SHADOW CONTACT · SHIELD LOST')));
       }
       return;
     }
-    if (this.cells.every((cell) => cell.collected) && this.player.x > 722) {
+    const cellsComplete = this.cells.every((cell) => cell.collected);
+    const lanesComplete = this.collisionObjectives.every((objective) =>
+      objective.progress >= objective.safeSeconds);
+    if (cellsComplete && this.player.x > 722 && lanesComplete) {
       this.score += 500 + this.lives * 100;
-      if (this.levelIndex + 1 < LEVELS.length) {
-        this.setLevel(this.levelIndex + 1);
-        this.showToast('SECTOR CLEAR · FURNACE RUN AHEAD');
+      if (this.levelIndex === 0) {
+        this.finish('level-clear');
       } else {
         this.finish('won');
       }
+    } else if (cellsComplete && this.player.x > 722 && this.collisionAlertTimer === 0) {
+      this.collisionAlertTimer = 1.2;
+      this.collisionMessage = 'STABILIZE BOTH LANES BEFORE EXIT';
+      this.showToast('HOLD BOTH BELTS IN THE SAFE ZONE');
     }
   }
 
-  finish(state) {
+  finish(state, reason = '') {
+    if (this.state !== 'playing') return;
     this.state = state;
+    this.resultReason = reason;
+    this.audio.setConveyor(0, false);
+    if (state === 'won' || state === 'level-clear') this.audio.victory();
+    if (state === 'lost' || state === 'timeout') this.audio.gameOver();
+    if (state === 'level-clear' && this.onLevelComplete) this.onLevelComplete(this.levelIndex);
     this.onStateChange(state);
   }
 
@@ -444,6 +529,11 @@ export class Game {
     this.ui.objectiveHelp.textContent = collected === this.level.requiredCells
       ? 'GATE OPEN · REACH THE EXIT'
       : (this.level.tutorial ? 'TUNE COIL · COLLECT CELLS · AVOID HAZARDS' : 'COLLECT CELLS TO OPEN THE GATE');
+    const stableLanes = this.collisionObjectives.filter((objective) =>
+      objective.progress >= objective.safeSeconds).length;
+    this.ui.laneObjective.textContent = this.collisionObjectives.length
+      ? `LANE STABILITY ${stableLanes} / ${this.collisionObjectives.length}`
+      : 'TUTORIAL · LEARN THE FLOW';
     const seconds = Math.ceil(this.timeRemaining);
     this.ui.timeRemaining.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
     this.ui.timeRemaining.dataset.urgent = seconds <= 15 ? 'true' : 'false';
@@ -488,6 +578,10 @@ export class Game {
     if (this.rollers.some((rock) =>
       Math.hypot(this.player.x - rock.x, this.player.y - rock.y) < 70)) {
       return { message: 'ROLLING BASALT NEARBY', level: 'warning' };
+    }
+    if (this.collisionObjectives.some((objective) =>
+      this.getLaneCollisionRisk(this.getLaneSystem(objective.laneId)) < 5)) {
+      return { message: 'CARGO COLLISION RISK · TUNE COIL', level: 'warning' };
     }
     return { message: 'ROUTE CLEAR · COLLECT EMBERS', level: 'clear' };
   }
@@ -608,7 +702,8 @@ export class Game {
 
   drawLavaChannel(ctx) {
     const ctx2 = ctx;
-    const wave = Math.sin(this.elapsed * 2.2) * 3;
+    const time = this.reducedMotion ? 0 : this.elapsed;
+    const wave = Math.sin(time * 2.2) * 3;
     ctx2.save();
     ctx2.beginPath();
     ctx2.moveTo(0, 463);
@@ -645,11 +740,11 @@ export class Game {
     ctx2.fillStyle = '#a93d20';
     ctx2.fill();
     ctx2.fillStyle = '#ff7138';
-    const shimmer = (this.elapsed * 52) % 900;
+    const shimmer = (time * 52) % 900;
     for (let index = -1; index < 9; index += 1) {
       const x = index * 110 + shimmer;
-      ctx2.fillRect(x, 472 + Math.sin(this.elapsed * 3 + index) * 2, 34, 2);
-      ctx2.fillRect(x + 45, 480 + Math.sin(this.elapsed * 2 + index) * 2, 16, 1);
+      ctx2.fillRect(x, 472 + Math.sin(time * 3 + index) * 2, 34, 2);
+      ctx2.fillRect(x + 45, 480 + Math.sin(time * 2 + index) * 2, 16, 1);
     }
     ctx2.fillStyle = '#55403a';
     for (let x = 12; x < WIDTH; x += 61) {
@@ -754,6 +849,7 @@ export class Game {
   }
 
   updateAtmosphere(dt) {
+    if (this.reducedMotion) return;
     for (const mote of this.ambientSmoke) {
       mote.y -= mote.drift * dt;
       mote.x += Math.sin(this.elapsed * 0.7 + mote.phase) * dt * 5;
@@ -765,6 +861,7 @@ export class Game {
   }
 
   drawAtmosphere(ctx) {
+    if (this.reducedMotion) return;
     ctx.save();
     for (const mote of this.ambientSmoke) {
       const flicker = 0.035 + (Math.sin(this.elapsed * 1.4 + mote.phase) + 1) * 0.018;

@@ -190,6 +190,8 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; }
   transition: opacity .25s ease, visibility .25s ease;
 }
 .screen-overlay.hidden { visibility: hidden; opacity: 0; pointer-events: none; }
+.screen-entering { animation: screen-arrive .3s ease both; }
+@keyframes screen-arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 .overlay-card { width: min(420px, 88%); text-align: center; }
 .overlay-card .eyebrow { color: var(--gold); }
 h1 { margin: 12px 0 10px; font-size: clamp(36px, 7vw, 58px); line-height: .96; letter-spacing: -.055em; }
@@ -266,6 +268,15 @@ kbd { display: inline-grid; min-width: 18px; height: 18px; place-items: center; 
 
 @media (max-width: 700px) {
   body { padding: 19px 12px; }
+  .menu-home { min-height: 500px; grid-template-columns: 1fr; padding: 35px 7%; }
+  .menu-art { position: absolute; top: 8%; right: 4%; width: 46%; height: 83%; opacity: .46; }
+  .menu-copy { max-width: 400px; }
+  .menu-copy h1 { font-size: clamp(50px, 11vw, 70px); }
+  .menu-copy > p { color: #d0c2c0; }
+  .menu-actions { width: min(280px, 75%); }
+  .tutorial-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sub-screen { padding-right: 4%; padding-left: 4%; }
+  .level-card { padding: 14px; }
   .game-topline { padding: 0 13px; }
   .top-stats { gap: 13px; }
   .live-status { flex-wrap: wrap; justify-content: flex-start; gap: 8px 18px; padding: 8px 13px; }
@@ -277,11 +288,29 @@ kbd { display: inline-grid; min-width: 18px; height: 18px; place-items: center; 
 }
 
 @media (max-width: 430px) {
+  .menu-home { min-height: 490px; padding: 28px 7%; }
+  .menu-art { right: -14%; width: 78%; opacity: .3; }
+  .menu-copy h1 { font-size: 51px; }
+  .menu-copy > .eyebrow { font-size: 7px; }
+  .menu-meta { gap: 14px; font-size: 6px; }
+  .sub-screen { min-height: 490px; padding: 24px 12px; }
+  .sub-screen-heading { padding-top: 37px; }
+  .sub-screen-heading .text-button { top: 0; left: 0; }
+  .sub-screen-heading h2 { font-size: 25px; }
+  .level-cards, .tutorial-grid { grid-template-columns: 1fr; }
+  .level-cards { margin-top: 17px; }
+  .level-card { min-height: 180px; }
+  .tutorial-grid { max-height: 320px; overflow-y: auto; }
+  .tutorial-grid article { min-height: 88px; }
+  .settings-list { margin-top: 20px; }
   .brand-title { font-size: 16px; }
   .status-chip { font-size: 8px; }
-  .game-topline { flex-wrap: wrap; gap: 10px; padding-top: 10px; padding-bottom: 10px; }
-  .level-readout { width: 100%; grid-template-columns: auto 1fr; align-items: baseline; }
+  .game-topline { position: relative; display: block; padding: 10px 12px; }
+  .level-readout { width: 100%; grid-template-columns: auto 1fr; align-items: baseline; padding-right: 59px; }
+  .game-menu-button { position: absolute; top: 9px; right: 10px; }
   .top-stats { width: 100%; justify-content: space-between; gap: 6px; }
+  .stat { min-width: 0; }
+  .stat span { font-size: 6px; white-space: normal; }
   .stat strong { font-size: 11px; }
   .live-status-item { flex: 1 1 45%; font-size: 6px; }
   .stat span { font-size: 7px; }
