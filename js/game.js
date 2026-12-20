@@ -64,6 +64,7 @@ export class Game {
     }));
     this.ventParticles = [];
     this.elapsed = 0;
+    this.timeRemaining = this.level.timeLimit;
     this.player.respawn(this.level.startPosition);
     this.shadow = { x: 12, y: this.player.y, armed: false, angle: 0 };
     this.rheostat.reset(this.level.targetResistance);
@@ -71,7 +72,7 @@ export class Game {
 
   start() {
     if (this.state === 'playing') return;
-    if (this.state === 'won' || this.state === 'lost') {
+    if (this.state === 'won' || this.state === 'lost' || this.state === 'timeout') {
       this.score = 0;
       this.lives = 3;
       this.setLevel(0);
@@ -126,10 +127,17 @@ export class Game {
     this.updateVents(dt);
     this.updateVentParticles(dt);
     if (this.state !== 'playing') return;
+    this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+    if (this.timeRemaining === 0) {
+      this.finish('timeout');
+      this.updateHud();
+      return;
+    }
 
     this.player.update(dt, input, this.conveyorFactor, this.getSolids(), this.level.conveyors);
     if (this.player.collidedWith && this.player.collidedWith.kind === 'cargo' && this.collisionAlertTimer === 0) {
       this.collisionAlertTimer = 1.1;
+      this.collisionMessage = 'MOVING CRATE BLOCKS THE ROUTE';
       this.showToast('MOVING CRATE BLOCKS THE BELT · TIME YOUR CROSSING');
     }
     const shadowPosition = this.player.positionAtDelay(3);
@@ -229,6 +237,7 @@ export class Game {
         leading.warningTimer = 0.8;
         if (this.collisionAlertTimer === 0) {
           this.collisionAlertTimer = 1.4;
+          this.collisionMessage = 'CARGO JAM · COIL SPEED TOO HIGH';
           this.showToast('CARGO JAM · ADJUST COIL TO CONTROL BELT FLOW');
         }
       }
@@ -336,6 +345,7 @@ export class Game {
     this.ui.score.textContent = String(this.score).padStart(6, '0');
     this.ui.lives.textContent = `${'◆ '.repeat(this.lives).trim()}${this.lives === 0 ? '—' : ''}`;
     this.ui.resistanceValue.innerHTML = `${String(this.resistance).padStart(2, '0')} <small>Ω</small>`;
+    this.ui.resistancePercent.textContent = `${Math.round(this.rheostat.adjustment * 100)}%`;
     this.ui.resistanceMeter.style.width = `${percent}%`;
     this.ui.resistanceTarget.style.left = `${((this.level.targetResistance - 1) / 9) * 100}%`;
     this.ui.targetLabel.textContent = `TARGET ${String(this.level.targetResistance).padStart(2, '0')} Ω`;
@@ -349,6 +359,52 @@ export class Game {
     this.ui.resistanceBand.dataset.band = this.rheostat.bandCode;
     this.ui.objectiveCount.textContent = `EMBER CELLS ${collected} / ${this.level.requiredCells}`;
     this.ui.objectiveHelp.textContent = collected === this.level.requiredCells ? 'GATE OPEN · REACH THE EXIT' : 'COLLECT CELLS TO OPEN THE GATE';
+    const seconds = Math.ceil(this.timeRemaining);
+    this.ui.timeRemaining.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    this.ui.timeRemaining.dataset.urgent = seconds <= 15 ? 'true' : 'false';
+
+    const shadowSeconds = Math.max(0, 3 - this.player.historyTime);
+    const shadowDistance = Math.hypot(this.player.x - this.shadow.x, this.player.y - this.shadow.y);
+    if (!this.shadow.armed) {
+      this.ui.shadowStatus.textContent = `SHADOW TRACE IN ${shadowSeconds.toFixed(1)}S`;
+      this.ui.shadowStatus.parentElement.dataset.status = shadowSeconds < 1 ? 'warning' : 'safe';
+    } else {
+      const proximity = shadowDistance < 65 ? 'DANGER' : (shadowDistance < 140 ? 'CLOSING' : 'TRAILING');
+      this.ui.shadowStatus.textContent = `SHADOW ${proximity}`;
+      this.ui.shadowStatus.parentElement.dataset.status = proximity === 'DANGER' ? 'danger' : (proximity === 'CLOSING' ? 'warning' : 'safe');
+    }
+
+    const activeVents = this.vents.filter((vent) => vent.erupting).length;
+    const warningVents = this.vents.filter((vent) => vent.warning).length;
+    const ventSummary = activeVents ? `${activeVents} ACTIVE` : (warningVents ? `${warningVents} WARNING` : 'ALL CLEAR');
+    this.ui.ventStatus.textContent = `VENTS ${ventSummary} · ${this.vents.length} TOTAL`;
+    this.ui.ventStatus.parentElement.dataset.status = activeVents ? 'danger' : (warningVents ? 'warning' : 'safe');
+
+    const warning = this.getCollisionWarning();
+    this.ui.collisionStatus.textContent = warning.message;
+    this.ui.collisionStatus.parentElement.dataset.status = warning.level;
+  }
+
+  getCollisionWarning() {
+    if (this.collisionAlertTimer > 0 && this.collisionMessage) {
+      return { message: this.collisionMessage, level: 'warning' };
+    }
+    if (this.player.collidedWith) {
+      const names = { cargo: 'CRATE BLOCKING ROUTE', rock: 'BASALT BLOCK', roller: 'ROLLING ROCK', vent: 'VENT RIM', station: 'RHEOSTAT ASSEMBLY' };
+      return { message: names[this.player.collidedWith.kind] || 'OBSTACLE CONTACT', level: 'warning' };
+    }
+    if (this.lavaHazards.some((hazard) => hazard.active && pointHitsRect(this.player.x, this.player.y, 52, hazard))) {
+      return { message: 'LAVA SURGE · KEEP CLEAR', level: 'danger' };
+    }
+    if (this.vents.some((vent) => (vent.warning || vent.erupting) &&
+      Math.hypot(this.player.x - vent.x, this.player.y - vent.y) < vent.dangerRadius + 40)) {
+      return { message: 'VENT ERUPTION ZONE', level: 'danger' };
+    }
+    if (this.rollers.some((rock) =>
+      Math.hypot(this.player.x - rock.x, this.player.y - rock.y) < 70)) {
+      return { message: 'ROLLING BASALT NEARBY', level: 'warning' };
+    }
+    return { message: 'ROUTE CLEAR · COLLECT EMBERS', level: 'clear' };
   }
 
   draw() {

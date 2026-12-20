@@ -8,7 +8,12 @@ const ui = {
   levelNumber: document.querySelector('#level-number'),
   score: document.querySelector('#score'),
   lives: document.querySelector('#lives'),
+  timeRemaining: document.querySelector('#time-remaining'),
+  collisionStatus: document.querySelector('#collision-status b'),
+  shadowStatus: document.querySelector('#shadow-status b'),
+  ventStatus: document.querySelector('#vent-status b'),
   resistanceValue: document.querySelector('#resistance-value'),
+  resistancePercent: document.querySelector('#resistance-percent'),
   resistanceMeter: document.querySelector('#resistance-meter'),
   resistanceTarget: document.querySelector('#resistance-target'),
   resistanceBand: document.querySelector('#resistance-band'),
@@ -38,6 +43,11 @@ function setOverlay(state) {
     title.innerHTML = 'CORE<br><i>CONQUERED.</i>';
     copy.innerHTML = `You outran the dark and mastered the flow.<br>Final score: ${game.score.toLocaleString()}.`;
     button.innerHTML = 'RUN IT AGAIN <span aria-hidden="true">↗</span>';
+  } else if (state === 'timeout') {
+    kicker.textContent = 'THERMAL WINDOW CLOSED';
+    title.innerHTML = 'TIME<br><i>RAN OUT.</i>';
+    copy.innerHTML = `The tunnel sealed before the run was clear.<br>Final score: ${game.score.toLocaleString()}.`;
+    button.innerHTML = 'RESTART RUN <span aria-hidden="true">↗</span>';
   } else if (state === 'lost') {
     kicker.textContent = 'THERMAL SYSTEM FAILURE';
     title.innerHTML = 'THE SHADOW<br><i>CAUGHT YOU.</i>';
@@ -46,7 +56,7 @@ function setOverlay(state) {
   } else {
     kicker.textContent = 'SYSTEM READY · G1420';
     title.innerHTML = 'THE CRUST<br><i>IS ALIVE.</i>';
-    copy.innerHTML = 'Tune the rheostat. Gather the ember cells.<br>Don\'t let the shadow catch your trail.';
+    copy.innerHTML = 'WASD / arrows move. Get close to the rheostat.<br>Q lowers resistance; E raises it. Click − / + to tune.<br>Lower resistance speeds the belt. Gather all ember cells.';
     button.innerHTML = 'IGNITE RUN <span aria-hidden="true">↗</span>';
   }
 }
