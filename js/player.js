@@ -9,9 +9,13 @@ export class Player {
     this.vy = 0;
     this.facing = 'right';
     this.animationTime = 0;
+    this.collidedWith = null;
+    this.history = [];
+    this.historyTime = 0;
     this.invulnerable = 0;
     this.trail = [];
     this.trailTimer = 0;
+    this.recordHistory();
   }
 
   update(dt, input, conveyorFactor, colliders) {
@@ -40,6 +44,8 @@ export class Player {
     const beltSpeed = beltDirection ? (conveyorFactor - 0.835) * 55 : 0;
     this.moveAndCollide((this.vx + beltSpeed) * dt, this.vy * dt, colliders);
     this.invulnerable = Math.max(0, this.invulnerable - dt);
+    this.historyTime += dt;
+    this.recordHistory();
 
     const moving = Math.hypot(this.vx, this.vy) > 12 || beltSpeed > 4;
     this.animationTime += dt * (moving ? 10 : 2);
@@ -58,17 +64,22 @@ export class Player {
   }
 
   moveAndCollide(dx, dy, colliders) {
+    this.collidedWith = null;
     const nextX = clamp(this.x + dx, 44, 756);
-    if (!colliders.some((collider) => overlaps(this, nextX, this.y, collider))) {
+    const horizontalHit = colliders.find((collider) => overlaps(this, nextX, this.y, collider));
+    if (!horizontalHit) {
       this.x = nextX;
     } else {
+      this.collidedWith = horizontalHit;
       this.vx = 0;
     }
 
     const nextY = clamp(this.y + dy, 157, 411);
-    if (!colliders.some((collider) => overlaps(this, this.x, nextY, collider))) {
+    const verticalHit = colliders.find((collider) => overlaps(this, this.x, nextY, collider));
+    if (!verticalHit) {
       this.y = nextY;
     } else {
+      this.collidedWith = verticalHit;
       this.vy = 0;
     }
   }
@@ -81,6 +92,33 @@ export class Player {
     this.facing = 'right';
     this.invulnerable = 1.6;
     this.trail = [];
+    this.historyTime = 0;
+    this.history = [];
+    this.recordHistory();
+  }
+
+  positionAtDelay(delay) {
+    if (this.historyTime < delay || this.history.length === 0) return null;
+    const targetTime = this.historyTime - delay;
+    for (let index = 1; index < this.history.length; index += 1) {
+      const previous = this.history[index - 1];
+      const next = this.history[index];
+      if (next.time < targetTime) continue;
+      const span = next.time - previous.time || 1;
+      const progress = Math.max(0, Math.min(1, (targetTime - previous.time) / span));
+      return {
+        x: previous.x + (next.x - previous.x) * progress,
+        y: previous.y + (next.y - previous.y) * progress
+      };
+    }
+    const last = this.history[this.history.length - 1];
+    return { x: last.x, y: last.y };
+  }
+
+  recordHistory() {
+    this.history.push({ time: this.historyTime, x: this.x, y: this.y });
+    const earliestTime = this.historyTime - 4.5;
+    while (this.history.length > 2 && this.history[1].time < earliestTime) this.history.shift();
   }
 
   draw(ctx, elapsed) {

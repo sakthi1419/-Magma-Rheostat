@@ -584,6 +584,10 @@ export class Game {
   drawCargo(ctx, cargo) {
     const { x, y, width, height } = cargo;
     ctx.save();
+    if (cargo.warningTimer > 0) {
+      ctx.fillStyle = `rgba(255, 80, 46, ${0.1 + Math.sin(this.elapsed * 24) * 0.06})`;
+      ctx.fillRect(x - width / 2 - 5, y - height / 2 - 5, width + 10, height + 10);
+    }
     ctx.fillStyle = 'rgba(0, 0, 0, .35)';
     ctx.fillRect(x - width / 2 + 3, y - height / 2 + 4, width, height);
     ctx.fillStyle = '#303137';
@@ -597,6 +601,68 @@ export class Game {
     ctx.fillStyle = '#191a1e';
     ctx.fillRect(x - width / 2 + 3, y + height / 2 - 3, 4, 3);
     ctx.fillRect(x + width / 2 - 7, y + height / 2 - 3, 4, 3);
+    ctx.restore();
+  }
+
+  drawRoller(ctx, rock) {
+    ctx.save();
+    ctx.translate(rock.x, rock.y);
+    ctx.rotate(this.elapsed * rock.direction * 1.8);
+    ctx.fillStyle = 'rgba(255, 100, 45, .16)';
+    ctx.beginPath();
+    ctx.arc(0, 0, rock.radius + 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#29272c';
+    ctx.strokeStyle = '#645047';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let index = 0; index < 8; index += 1) {
+      const angle = index * Math.PI / 4;
+      const radius = rock.radius * (index % 2 === 0 ? 1 : 0.76);
+      const px = Math.cos(angle) * radius;
+      const py = Math.sin(angle) * radius;
+      if (index === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#f1733d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-2, -rock.radius + 4);
+    ctx.lineTo(3, -2);
+    ctx.lineTo(-3, 2);
+    ctx.lineTo(2, rock.radius - 3);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawLavaHazard(ctx, hazard) {
+    const { x, y, width, height } = hazard;
+    const alpha = hazard.active ? 0.9 : hazard.warning ? 0.55 + Math.sin(this.elapsed * 18) * 0.22 : 0.22;
+    ctx.save();
+    ctx.fillStyle = `rgba(255, 76, 35, ${hazard.active ? 0.16 : 0.05})`;
+    ctx.fillRect(x - width / 2 - 7, y - height / 2 - 7, width + 14, height + 14);
+    ctx.fillStyle = '#141217';
+    ctx.fillRect(x - width / 2, y - height / 2, width, height);
+    ctx.fillStyle = `rgba(255, 76, 35, ${alpha})`;
+    ctx.fillRect(x - width / 2 + 4, y - 2, width - 8, 4);
+    ctx.fillStyle = hazard.active ? '#ffc06c' : '#c55534';
+    for (let index = 0; index < 5; index += 1) {
+      const crackX = x - width / 2 + 10 + index * ((width - 20) / 4);
+      ctx.fillRect(crackX, y - height / 2 + 3, 2, height - 6);
+      ctx.fillRect(crackX - 3, y - 1 + Math.sin(this.elapsed * 5 + index) * 2, 8, 2);
+    }
+    ctx.strokeStyle = hazard.warning || hazard.active ? `rgba(255, 176, 90, ${alpha})` : '#553229';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - width / 2, y - height / 2, width, height);
+    if (hazard.warning || hazard.active) {
+      ctx.fillStyle = hazard.active ? '#ffd48b' : '#ffab65';
+      ctx.font = '7px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(hazard.active ? 'LAVA SURGE' : 'LAVA WARNING', x, y - height / 2 - 5);
+    }
     ctx.restore();
   }
 
