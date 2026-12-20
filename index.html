@@ -52,12 +52,15 @@
           <div class="instrument">
             <div class="instrument-label"><span>COIL RESISTANCE</span><strong id="resistance-value">04 <small>Ω</small></strong></div>
             <div class="meter"><div class="meter-fill" id="resistance-meter"></div><span class="meter-target" id="resistance-target"></span></div>
-            <div class="instrument-foot"><span>Q / E TO TUNE</span><span id="target-label">TARGET 04 Ω</span></div>
+            <div class="instrument-foot resistance-state">
+              <span>Q / E OR CLICK KNOB</span><strong id="resistance-band" data-band="low">LOW RESISTANCE</strong>
+            </div>
+            <div class="instrument-foot target-foot"><span>SETPOINT</span><span id="target-label">TARGET 04 Ω</span></div>
           </div>
           <div class="instrument speed-instrument">
             <div class="instrument-label"><span>CONVEYOR DRIVE</span><strong id="speed-value">0.0 <small>×</small></strong></div>
             <div class="speed-track"><div class="speed-fill" id="speed-meter"></div></div>
-            <div class="instrument-foot"><span>LOWER Ω = FASTER</span><span id="drive-state">STANDBY</span></div>
+            <div class="instrument-foot"><span>MOTOR POWER <b id="motor-power">100%</b></span><span id="drive-state">TARGET LOCKED</span></div>
           </div>
           <div class="objective">
             <span class="objective-icon" aria-hidden="true">✦</span>

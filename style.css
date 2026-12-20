@@ -134,6 +134,14 @@ h1 { margin: 12px 0 10px; font-size: clamp(36px, 7vw, 58px); line-height: .96; l
 .speed-fill { width: 0; height: 100%; background: #bc6543; transition: width .16s; }
 .instrument-foot { color: #827a81; font-size: 7px; }
 .instrument-foot span:last-child { color: #bc9a71; }
+.instrument-foot b { color: #e9c785; font-weight: 500; }
+.resistance-state { margin-top: 6px; }
+.resistance-state strong { color: #f0bf77; font-size: 7px; font-weight: 500; }
+.resistance-state strong[data-band="medium"] { color: #ef9b57; }
+.resistance-state strong[data-band="high"] { color: #ff7653; }
+.target-foot { margin-top: 4px; color: #71696f; }
+.target-foot span:last-child { color: #bc9a71; }
+.canvas-wrap canvas { cursor: crosshair; }
 .objective { min-width: 176px; align-items: center; gap: 10px; padding: 12px 0 12px 19px; border-left: 1px solid var(--line); }
 .objective-icon { color: var(--gold); font-size: 20px; }
 .objective b, .objective small { display: block; font-size: 8px; }

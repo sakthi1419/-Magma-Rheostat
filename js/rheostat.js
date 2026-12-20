@@ -2,6 +2,8 @@ import { clamp } from './player.js';
 
 const RESISTANCE_MIN = 1;
 const RESISTANCE_MAX = 10;
+const MIN_CONVEYOR_SPEED = 0.835;
+const MAX_CONVEYOR_SPEED = 1.42;
 
 export class Rheostat {
   constructor(target) {
@@ -9,6 +11,7 @@ export class Rheostat {
     this.level = target;
     this.adjustment = this.toAdjustment(target);
     this.animatedAdjustment = this.adjustment;
+    this.motorSpeed = this.targetConveyorSpeed;
     this.operatingState = 'balanced';
     this.feedback = 0;
     this.adjustmentTimer = 0;
@@ -32,11 +35,15 @@ export class Rheostat {
   }
 
   get powerOutput() {
-    return 1 - this.adjustment * 0.55;
+    return 1 - this.adjustment;
+  }
+
+  get targetConveyorSpeed() {
+    return MIN_CONVEYOR_SPEED + this.powerOutput * (MAX_CONVEYOR_SPEED - MIN_CONVEYOR_SPEED);
   }
 
   get conveyorSpeed() {
-    return 0.835 + this.powerOutput * 0.585;
+    return this.motorSpeed;
   }
 
   reset(target) {
@@ -44,6 +51,7 @@ export class Rheostat {
     this.level = target;
     this.adjustment = this.toAdjustment(target);
     this.animatedAdjustment = this.adjustment;
+    this.motorSpeed = this.targetConveyorSpeed;
     this.feedback = 0;
     this.adjustmentTimer = 0;
     this.operatingState = 'balanced';
@@ -64,6 +72,7 @@ export class Rheostat {
     this.adjustmentTimer = Math.max(0, this.adjustmentTimer - dt);
     this.feedback = Math.max(0, this.feedback - dt * 2.4);
     this.animatedAdjustment += (this.adjustment - this.animatedAdjustment) * Math.min(1, dt * 9);
+    this.motorSpeed += (this.targetConveyorSpeed - this.motorSpeed) * Math.min(1, dt * 2.8);
     if (this.adjustmentTimer === 0) {
       this.operatingState = this.targetMet
         ? 'balanced'
@@ -81,6 +90,9 @@ export class Rheostat {
     const coilGlow = 0.12 + this.powerOutput * 0.2 + this.feedback * 0.22;
     const glowColor = this.bandCode === 'high' ? '255, 91, 48' : '255, 153, 69';
     const gaugeAngle = Math.PI + amount * Math.PI;
+    const coilProgress = (elapsed * (1.5 + this.powerOutput) * 3) % 12;
+    const currentX = -31 + coilProgress * 5.2;
+    const currentY = Math.floor(coilProgress) % 2 === 0 ? -5 : 8;
 
     ctx.save();
     ctx.translate(x, y);
@@ -127,6 +139,10 @@ export class Rheostat {
     ctx.strokeStyle = '#e9a45f';
     ctx.lineWidth = 1;
     ctx.stroke();
+    ctx.fillStyle = '#fff0bd';
+    ctx.fillRect(currentX - 2, currentY - 2, 4, 4);
+    ctx.fillStyle = `rgba(255, 232, 171, ${0.22 + this.powerOutput * 0.3})`;
+    ctx.fillRect(currentX - 4, currentY - 4, 8, 8);
 
     ctx.fillStyle = '#15161a';
     ctx.fillRect(-34, -15, 68, 3);
@@ -178,13 +194,13 @@ export class Rheostat {
     ctx.rotate(gaugeAngle);
     ctx.fillStyle = '#ffcb75';
     ctx.beginPath();
-    ctx.moveTo(-2, 3);
-    ctx.lineTo(0, -15);
-    ctx.lineTo(2, 3);
+    ctx.moveTo(-2, -2);
+    ctx.lineTo(16, 0);
+    ctx.lineTo(-2, 2);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = '#ddd0ba';
-    ctx.fillRect(-3, 0, 6, 4);
+    ctx.fillRect(-3, -3, 6, 6);
     ctx.restore();
 
     ctx.font = '7px monospace';
@@ -199,12 +215,17 @@ export class Rheostat {
     ctx.fillRect(-51, 36, 13, 8);
     ctx.fillStyle = nearby ? '#ffc06a' : '#be6743';
     ctx.fillRect(-49, 38, 9, 4);
+    ctx.fillStyle = '#ffe4b2';
+    ctx.font = 'bold 9px monospace';
+    ctx.fillText('−', -44.5, 43);
     ctx.fillStyle = '#d0bfa5';
     ctx.fillRect(36, 34, 17, 12);
     ctx.fillStyle = '#25242a';
     ctx.fillRect(38, 36, 13, 8);
     ctx.fillStyle = nearby ? '#ffc06a' : '#be6743';
     ctx.fillRect(40, 38, 9, 4);
+    ctx.fillStyle = '#ffe4b2';
+    ctx.fillText('+', 44.5, 43);
 
     if (this.feedback > 0) {
       ctx.strokeStyle = `rgba(255, 212, 137, ${this.feedback * 0.8})`;

@@ -11,9 +11,11 @@ const ui = {
   resistanceValue: document.querySelector('#resistance-value'),
   resistanceMeter: document.querySelector('#resistance-meter'),
   resistanceTarget: document.querySelector('#resistance-target'),
+  resistanceBand: document.querySelector('#resistance-band'),
   targetLabel: document.querySelector('#target-label'),
   speedValue: document.querySelector('#speed-value'),
   speedMeter: document.querySelector('#speed-meter'),
+  motorPower: document.querySelector('#motor-power'),
   driveState: document.querySelector('#drive-state'),
   objectiveCount: document.querySelector('#objective-count'),
   objectiveHelp: document.querySelector('#objective-help'),
@@ -23,6 +25,7 @@ const ui = {
 const game = new Game(canvas, ui, setOverlay);
 const input = new Input((direction) => game.tune(direction), () => game.start());
 document.querySelector('#start-button').addEventListener('click', () => game.start());
+canvas.addEventListener('pointerdown', (event) => game.handleCanvasPointer(event));
 
 function setOverlay(state) {
   overlay.classList.toggle('hidden', state === 'playing');

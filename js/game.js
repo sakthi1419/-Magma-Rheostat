@@ -1,11 +1,9 @@
 import { LEVELS } from './levels.js';
 import { Player, clamp } from './player.js';
+import { Rheostat } from './rheostat.js';
 
 const WIDTH = 800;
 const HEIGHT = 500;
-const FIELD = { left: 30, right: 770, top: 112, bottom: 470 };
-const RESISTANCE_MIN = 1;
-const RESISTANCE_MAX = 10;
 
 export class Game {
   constructor(canvas, ui, onStateChange) {
@@ -17,7 +15,7 @@ export class Game {
     this.score = 0;
     this.lives = 3;
     this.levelIndex = 0;
-    this.resistance = 4;
+    this.rheostat = new Rheostat(LEVELS[0].targetResistance);
     this.player = new Player(75, 285);
     this.shadow = { x: 12, y: 285 };
     this.elapsed = 0;
@@ -36,17 +34,24 @@ export class Game {
   }
 
   get level() { return LEVELS[this.levelIndex]; }
-  get conveyorFactor() { return 1.42 - (this.resistance - 1) * 0.065; }
+  get resistance() { return this.rheostat.level; }
+  get conveyorFactor() { return this.rheostat.conveyorSpeed; }
 
   setLevel(index) {
     this.levelIndex = index;
     this.cells = this.level.cells.map((cell) => ({ ...cell, collected: false }));
     this.vents = this.level.vents.map((vent) => ({ ...vent, phase: vent.phase, erupting: false }));
     this.obstacles = this.level.obstacles.map((obstacle) => ({ ...obstacle }));
+    this.cargo = [
+      { x: 190, y: 177, direction: 1, width: 20, height: 14 },
+      { x: 530, y: 177, direction: 1, width: 20, height: 14 },
+      { x: 350, y: 395, direction: -1, width: 20, height: 14 },
+      { x: 680, y: 395, direction: -1, width: 20, height: 14 }
+    ];
     this.elapsed = 0;
     this.player.respawn();
     this.shadow = { x: 12, y: this.player.y };
-    this.resistance = this.level.targetResistance;
+    this.rheostat.reset(this.level.targetResistance);
   }
 
   start() {
@@ -68,9 +73,28 @@ export class Game {
       this.showToast('MOVE CLOSER TO THE RHEOSTAT');
       return;
     }
-    this.resistance = clamp(this.resistance + direction, RESISTANCE_MIN, RESISTANCE_MAX);
+    if (!this.rheostat.adjust(direction)) {
+      this.showToast(direction < 0 ? 'MINIMUM COIL RESISTANCE' : 'MAXIMUM COIL RESISTANCE');
+      return;
+    }
     this.updateHud();
-    if (this.resistance === this.level.targetResistance) this.showToast('RESISTANCE LOCKED · DRIVE OPTIMAL');
+    this.burst(this.level.station.x, this.level.station.y - 20, '#ffc879');
+    this.showToast(this.rheostat.targetMet ? 'RESISTANCE LOCKED · DRIVE OPTIMAL' : `${this.rheostat.resistanceBand} · MOTOR POWER ${Math.round(this.rheostat.powerOutput * 100)}%`);
+  }
+
+  handleCanvasPointer(event) {
+    if (this.state !== 'playing') return;
+    const bounds = this.canvas.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) * WIDTH / bounds.width;
+    const y = (event.clientY - bounds.top) * HEIGHT / bounds.height;
+    const station = this.level.station;
+    if (Math.abs(x - station.x) > 62 || y < station.y - 39 || y > station.y + 49) return;
+    const distance = Math.hypot(this.player.x - station.x, this.player.y - station.y);
+    if (distance > 95) {
+      this.showToast('MOVE CLOSER TO THE RHEOSTAT');
+      return;
+    }
+    this.tune(x < station.x ? -1 : 1);
   }
 
   update(dt, input) {
@@ -79,6 +103,8 @@ export class Game {
     this.toastTimer = Math.max(0, this.toastTimer - dt);
     if (this.toastTimer === 0) this.ui.toast.classList.remove('visible');
     this.updateAtmosphere(dt);
+    this.rheostat.update(dt);
+    this.updateCargo(dt);
     if (this.state !== 'playing') return;
 
     this.player.update(dt, input, this.conveyorFactor, this.getSolids());
@@ -107,10 +133,19 @@ export class Game {
 
   getSolids() {
     return [
-      { ...this.level.station, radius: 24 },
+      { ...this.level.station, radius: 34 },
       ...this.vents.map((vent) => ({ x: vent.x, y: vent.y, radius: 18 })),
-      ...this.obstacles
+      ...this.obstacles,
+      ...this.cargo
     ];
+  }
+
+  updateCargo(dt) {
+    for (const cargo of this.cargo) {
+      cargo.x += cargo.direction * (18 + this.conveyorFactor * 24) * dt;
+      if (cargo.direction > 0 && cargo.x > 770) cargo.x = 30;
+      if (cargo.direction < 0 && cargo.x < 30) cargo.x = 770;
+    }
   }
 
   checkCells() {
@@ -183,7 +218,7 @@ export class Game {
 
   updateHud() {
     const collected = this.cells.filter((cell) => cell.collected).length;
-    const percent = ((this.resistance - RESISTANCE_MIN) / (RESISTANCE_MAX - RESISTANCE_MIN)) * 100;
+    const percent = this.rheostat.adjustment * 100;
     this.ui.levelName.textContent = this.level.name;
     this.ui.levelNumber.innerHTML = `${String(this.levelIndex + 1).padStart(2, '0')} <small>/ 02</small>`;
     this.ui.score.textContent = String(this.score).padStart(6, '0');
@@ -194,7 +229,12 @@ export class Game {
     this.ui.targetLabel.textContent = `TARGET ${String(this.level.targetResistance).padStart(2, '0')} Ω`;
     this.ui.speedValue.innerHTML = `${this.state === 'playing' ? this.conveyorFactor.toFixed(1) : '0.0'} <small>×</small>`;
     this.ui.speedMeter.style.width = `${this.state === 'playing' ? (this.conveyorFactor / 1.42) * 100 : 0}%`;
-    this.ui.driveState.textContent = this.resistance === this.level.targetResistance ? 'OPTIMAL' : 'UNSTABLE';
+    this.ui.motorPower.textContent = `${Math.round(this.rheostat.powerOutput * 100)}%`;
+    this.ui.driveState.textContent = this.rheostat.operatingState === 'adjusting'
+      ? 'TUNING'
+      : (this.rheostat.targetMet ? 'TARGET LOCKED' : this.rheostat.operatingState.toUpperCase().replace('-', ' '));
+    this.ui.resistanceBand.textContent = this.rheostat.resistanceBand;
+    this.ui.resistanceBand.dataset.band = this.rheostat.bandCode;
     this.ui.objectiveCount.textContent = `EMBER CELLS ${collected} / ${this.level.requiredCells}`;
     this.ui.objectiveHelp.textContent = collected === this.level.requiredCells ? 'GATE OPEN · REACH THE EXIT' : 'COLLECT CELLS TO OPEN THE GATE';
   }
@@ -204,6 +244,7 @@ export class Game {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     this.drawBackground(ctx);
     this.drawTrack(ctx);
+    for (const cargo of this.cargo) this.drawCargo(ctx, cargo);
     this.drawAtmosphere(ctx);
     for (const obstacle of this.obstacles) this.drawObstacle(ctx, obstacle);
     this.drawStation(ctx);
@@ -477,32 +518,29 @@ export class Game {
     ctx.restore();
   }
 
+  drawCargo(ctx, cargo) {
+    const { x, y, width, height } = cargo;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, .35)';
+    ctx.fillRect(x - width / 2 + 3, y - height / 2 + 4, width, height);
+    ctx.fillStyle = '#303137';
+    ctx.fillRect(x - width / 2, y - height / 2, width, height - 2);
+    ctx.fillStyle = '#5c514b';
+    ctx.fillRect(x - width / 2 + 2, y - height / 2, width - 4, 3);
+    ctx.fillStyle = '#b26a43';
+    ctx.fillRect(x - width / 2 + 4, y - 1, width - 8, 2);
+    ctx.fillStyle = '#f6ad61';
+    ctx.fillRect(x - 2, y - 2, 4, 4);
+    ctx.fillStyle = '#191a1e';
+    ctx.fillRect(x - width / 2 + 3, y + height / 2 - 3, 4, 3);
+    ctx.fillRect(x + width / 2 - 7, y + height / 2 - 3, 4, 3);
+    ctx.restore();
+  }
+
   drawStation(ctx) {
     const { x, y } = this.level.station;
     const nearby = Math.hypot(this.player.x - x, this.player.y - y) < 95;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = nearby ? 'rgba(255, 136, 74, .16)' : 'rgba(243, 176, 93, .08)';
-    ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = nearby ? '#fc8b55' : '#806047';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = '#d7a162';
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(0, 0, 19, this.elapsed, this.elapsed + Math.PI * 1.7); ctx.stroke();
-    ctx.fillStyle = '#2c211d';
-    ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ff9c59';
-    ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
-    ctx.font = '8px monospace';
-    ctx.fillStyle = '#d6a17b';
-    ctx.textAlign = 'center';
-    ctx.fillText('BASALT RHEOSTAT', 0, 51);
-    if (nearby && this.state === 'playing') {
-      ctx.fillStyle = '#fff0d6';
-      ctx.fillText('Q / E  TUNE', 0, -41);
-    }
-    ctx.restore();
+    this.rheostat.draw(ctx, x, y, this.elapsed, nearby);
   }
 
   drawExit(ctx) {
