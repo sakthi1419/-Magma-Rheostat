@@ -69,9 +69,10 @@ export class Game {
     }));
     this.laneSystems = this.level.conveyors.map((conveyor, index) => {
       const lane = { ...conveyor, id: conveyor.id || `lane-${index + 1}` };
+      const target = conveyor.targetResistance || this.level.targetResistance;
       return {
         ...lane,
-        rheostat: new Rheostat(conveyor.targetResistance || this.level.targetResistance),
+        rheostat: new Rheostat(target, conveyor.initialResistance || target),
         jamTimer: 0
       };
     });
@@ -90,6 +91,7 @@ export class Game {
     this.ventParticles = [];
     this.particles = [];
     this.collisionAlertTimer = 0;
+    this.collisionMessage = '';
     this.elapsed = 0;
     this.timeRemaining = this.level.timeLimit;
     this.player.respawn(this.level.startPosition);

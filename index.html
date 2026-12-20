@@ -21,12 +21,77 @@
         <div class="status-chip"><span class="live-dot"></span> CORE ONLINE</div>
       </header>
 
-      <section class="game-shell" aria-label="Magma Rheostat game">
+      <section class="menu-screen menu-home" id="main-menu" aria-labelledby="menu-title">
+        <div class="menu-copy">
+          <span class="eyebrow">ARCADE PROTOCOL <b>G1420</b> · VOLCANIC TRANSIT DIVISION</span>
+          <h1 id="menu-title">MAGMA<br><i>RHEOSTAT</i></h1>
+          <p>Deep below the crust, the belts are alive.<br>Balance the coils. Outrun what follows.</p>
+          <div class="menu-actions">
+            <button class="menu-button primary" id="play-button" type="button">PLAY GAME <span aria-hidden="true">↗</span></button>
+            <button class="menu-button" id="level-select-button" type="button">LEVEL SELECTION</button>
+            <button class="menu-button" id="how-button" type="button">HOW TO PLAY</button>
+            <button class="menu-button" id="settings-button" type="button">SETTINGS</button>
+          </div>
+          <div class="menu-meta"><span><i class="live-dot"></i> CORE ONLINE</span><span>2 SECTORS · 1 SHADOW</span></div>
+        </div>
+        <div class="menu-art" aria-hidden="true">
+          <div class="menu-sun"></div><div class="menu-ridge ridge-back"></div><div class="menu-ridge ridge-front"></div>
+          <div class="menu-rail rail-one"></div><div class="menu-rail rail-two"></div>
+          <div class="menu-coil"><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="menu-ember ember-one"></div><div class="menu-ember ember-two"></div><div class="menu-ember ember-three"></div>
+          <span class="art-label art-label-top">CALDERA // 04:32:18</span>
+          <span class="art-label art-label-bottom">KEEP THE CURRENT MOVING</span>
+        </div>
+      </section>
+
+      <section class="menu-screen sub-screen" id="level-select" aria-labelledby="level-select-title" hidden>
+        <div class="sub-screen-heading">
+          <button class="text-button" data-menu-back type="button">← MAIN MENU</button>
+          <span class="eyebrow">CHOOSE YOUR DESCENT</span>
+          <h2 id="level-select-title">SECTOR <i>SELECT</i></h2>
+          <p>Each tunnel has its own current to master.</p>
+        </div>
+        <div class="level-cards" id="level-cards"></div>
+      </section>
+
+      <section class="menu-screen sub-screen" id="how-to-play" aria-labelledby="tutorial-title" hidden>
+        <div class="sub-screen-heading">
+          <button class="text-button" data-menu-back type="button">← MAIN MENU</button>
+          <span class="eyebrow">FIELD MANUAL // G1420</span>
+          <h2 id="tutorial-title">HOW TO <i>SURVIVE</i></h2>
+          <p>Read the instruments. Respect the heat. Keep moving.</p>
+        </div>
+        <div class="tutorial-grid">
+          <article><span class="manual-icon">01</span><h3>MOVE</h3><p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to navigate. Rock walls and machinery are solid.</p></article>
+          <article><span class="manual-icon">02</span><h3>TUNE THE COIL</h3><p>Stand near a basalt rheostat. Press <kbd>Q</kbd> to lower resistance or <kbd>E</kbd> to raise it. Click either side of the knob to adjust.</p></article>
+          <article><span class="manual-icon">03</span><h3>CONTROL THE BELTS</h3><p>Lower resistance supplies more motor power and increases belt speed. Match the marked setpoint to keep cargo safely spaced.</p></article>
+          <article><span class="manual-icon">04</span><h3>WATCH YOUR WAKE</h3><p>A shadow retraces your exact path three seconds later. Avoid doubling back into it; use the warning indicator to judge its distance.</p></article>
+          <article><span class="manual-icon">05</span><h3>READ THE VENTS</h3><p>Basalt vents glow before erupting. The warning gives you time to leave the danger zone; active vents cost a heat shield.</p></article>
+          <article><span class="manual-icon">06</span><h3>COMPLETE THE RUN</h3><p>Collect every ember cell, keep cargo flowing, then reach the exit. Level 2 unlocks after completing the first sector.</p></article>
+        </div>
+        <button class="menu-button primary sub-cta" id="tutorial-play-button" type="button">READY TO DESCEND <span aria-hidden="true">↗</span></button>
+      </section>
+
+      <section class="menu-screen sub-screen" id="settings-screen" aria-labelledby="settings-title" hidden>
+        <div class="sub-screen-heading">
+          <button class="text-button" data-menu-back type="button">← MAIN MENU</button>
+          <span class="eyebrow">ACCESSIBILITY & DISPLAY</span>
+          <h2 id="settings-title">SYSTEM <i>SETTINGS</i></h2>
+          <p>Preferences are saved on this device.</p>
+        </div>
+        <div class="settings-list">
+          <label class="setting-row"><span><b>High contrast HUD</b><small>Increase instrument and status panel contrast.</small></span><input id="contrast-setting" type="checkbox"><i aria-hidden="true"></i></label>
+          <label class="setting-row"><span><b>Reduce ambient motion</b><small>Reduce decorative smoke and lava shimmer.</small></span><input id="motion-setting" type="checkbox"><i aria-hidden="true"></i></label>
+        </div>
+      </section>
+
+      <section class="game-shell" id="game-screen" aria-label="Magma Rheostat game" hidden>
         <div class="game-topline">
           <div class="level-readout">
             <span class="eyebrow">CURRENT SECTOR</span>
             <strong id="level-name">BASALT CAUSEWAY</strong>
           </div>
+          <button class="text-button game-menu-button" id="leave-game-button" type="button">← MENU</button>
           <div class="top-stats">
             <div class="stat"><span>SCORE</span><strong id="score">000000</strong></div>
             <div class="stat"><span>RUN</span><strong id="level-number">01 <small>/ 02</small></strong></div>
@@ -83,7 +148,11 @@
           </div>
           <div class="objective">
             <span class="objective-icon" aria-hidden="true">✦</span>
-            <span><b id="objective-count">EMBER CELLS 0 / 3</b><small id="objective-help">COLLECT CELLS TO OPEN THE GATE</small></span>
+            <span>
+              <b id="objective-count">EMBER CELLS 0 / 3</b>
+              <small id="objective-help">COLLECT CELLS TO OPEN THE GATE</small>
+              <small id="lane-objective">LANE STABILITY 0 / 2</small>
+            </span>
           </div>
         </div>
       </section>

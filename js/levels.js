@@ -1,6 +1,8 @@
 export const LEVELS = [
   {
     name: 'TUTORIAL: BASALT CAUSEWAY',
+    description: 'A controlled first run. Learn the rheostat, manage one cargo lane, and gather the ember cells.',
+    difficulty: 'APPRENTICE',
     targetResistance: 4,
     timeLimit: 120,
     requiredCells: 3,
@@ -29,6 +31,8 @@ export const LEVELS = [
   },
   {
     name: 'CALDERA SWITCHBACK',
+    description: 'Two independent belts, split passages, cycling vents, and a shadow close on your trail.',
+    difficulty: 'EXPERT',
     targetResistance: 7,
     timeLimit: 58,
     requiredCells: 4,

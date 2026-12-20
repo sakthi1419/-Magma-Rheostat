@@ -32,6 +32,7 @@ const ui = {
   lowerMotorState: document.querySelector('#lower-motor-state'),
   objectiveCount: document.querySelector('#objective-count'),
   objectiveHelp: document.querySelector('#objective-help'),
+  laneObjective: document.querySelector('#lane-objective'),
   toast: document.querySelector('#toast')
 };
 
