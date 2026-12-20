@@ -17,7 +17,7 @@ export class Game {
     this.levelIndex = 0;
     this.rheostat = new Rheostat(LEVELS[0].targetResistance);
     this.player = new Player(75, 285);
-    this.shadow = { x: 12, y: 285 };
+    this.shadow = { x: 12, y: 285, armed: false, angle: 0 };
     this.elapsed = 0;
     this.flash = 0;
     this.toastTimer = 0;
@@ -58,7 +58,7 @@ export class Game {
     ];
     this.elapsed = 0;
     this.player.respawn();
-    this.shadow = { x: 12, y: this.player.y };
+    this.shadow = { x: 12, y: this.player.y, armed: false, angle: 0 };
     this.rheostat.reset(this.level.targetResistance);
   }
 
@@ -123,12 +123,19 @@ export class Game {
       this.collisionAlertTimer = 1.1;
       this.showToast('MOVING CRATE BLOCKS THE BELT · TIME YOUR CROSSING');
     }
-    const speed = this.level.shadowSpeed * (this.resistance === this.level.targetResistance ? 0.7 : 1.25);
-    const dx = this.player.x - this.shadow.x;
-    const dy = this.player.y - this.shadow.y;
-    const distance = Math.hypot(dx, dy) || 1;
-    this.shadow.x += dx / distance * Math.min(distance, speed * dt);
-    this.shadow.y += dy / distance * Math.min(distance, speed * dt);
+    const shadowPosition = this.player.positionAtDelay(3);
+    if (shadowPosition) {
+      const dx = shadowPosition.x - this.shadow.x;
+      const dy = shadowPosition.y - this.shadow.y;
+      if (Math.hypot(dx, dy) > 0.1) this.shadow.angle = Math.atan2(dy, dx);
+      this.shadow.x = shadowPosition.x;
+      this.shadow.y = shadowPosition.y;
+      this.shadow.armed = true;
+    } else {
+      this.shadow.armed = false;
+      this.shadow.x = 12;
+      this.shadow.y = this.player.y;
+    }
 
     this.updateVents(dt);
     this.checkCells();
@@ -225,11 +232,13 @@ export class Game {
       pointHitsRect(this.player.x, this.player.y, this.player.radius, hazard));
     const rollerHit = this.rollers.some((rock) =>
       Math.hypot(this.player.x - rock.x, this.player.y - rock.y) < this.player.radius + rock.radius + 2);
-    const shadowHit = Math.hypot(this.player.x - this.shadow.x, this.player.y - this.shadow.y) < 20;
+    const shadowHit = this.shadow.armed &&
+      Math.hypot(this.player.x - this.shadow.x, this.player.y - this.shadow.y) < 20;
     if (ventHit || lavaHit || rollerHit || shadowHit) {
       this.lives -= 1;
       this.flash = 0.35;
       this.player.respawn();
+      this.shadow = { x: 12, y: this.player.y, armed: false, angle: 0 };
       this.burst(75, 285, '#ff6848');
       if (this.lives <= 0) {
         this.finish('lost');
@@ -727,16 +736,61 @@ export class Game {
   }
 
   drawShadow(ctx) {
+    const danger = Math.hypot(this.player.x - this.shadow.x, this.player.y - this.shadow.y);
+    const pulse = (Math.sin(this.elapsed * 7) + 1) / 2;
+    const radius = 31 + pulse * 7;
     ctx.save();
-    ctx.globalAlpha = 0.76;
-    const gradient = ctx.createRadialGradient(this.shadow.x, this.shadow.y, 2, this.shadow.x, this.shadow.y, 40);
-    gradient.addColorStop(0, 'rgba(5, 3, 8, .8)');
+    ctx.globalAlpha = this.shadow.armed ? 0.9 : 0.38;
+    const gradient = ctx.createRadialGradient(this.shadow.x, this.shadow.y, 2, this.shadow.x, this.shadow.y, radius);
+    gradient.addColorStop(0, `rgba(7, 4, 12, ${0.88 + pulse * 0.08})`);
+    gradient.addColorStop(0.55, `rgba(62, 18, 53, ${0.36 + pulse * 0.12})`);
+    gradient.addColorStop(0.8, `rgba(238, 57, 86, ${0.16 + pulse * 0.12})`);
     gradient.addColorStop(1, 'rgba(9, 6, 12, 0)');
     ctx.fillStyle = gradient;
-    ctx.beginPath(); ctx.arc(this.shadow.x, this.shadow.y, 40, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(10, 7, 14, .8)';
-    ctx.beginPath(); ctx.ellipse(this.shadow.x, this.shadow.y, 14, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(this.shadow.x, this.shadow.y, radius, 0, Math.PI * 2); ctx.fill();
+
+    ctx.translate(this.shadow.x, this.shadow.y);
+    ctx.rotate(this.shadow.angle);
+    ctx.fillStyle = 'rgba(8, 5, 13, .94)';
+    ctx.beginPath();
+    ctx.moveTo(-16, -5);
+    ctx.quadraticCurveTo(-8, -15, 5, -9);
+    ctx.lineTo(13, -4);
+    ctx.lineTo(17, 0);
+    ctx.lineTo(11, 6);
+    ctx.quadraticCurveTo(-4, 13, -15, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = `rgba(232, 65, 103, ${0.45 + pulse * 0.4})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#ff5b83';
+    ctx.fillRect(6, -4, 3, 2);
+    ctx.fillRect(6, 2, 3, 2);
+    ctx.strokeStyle = `rgba(193, 64, 124, ${0.2 + pulse * 0.2})`;
+    ctx.lineWidth = 2;
+    for (let index = 0; index < 3; index += 1) {
+      ctx.beginPath();
+      ctx.ellipse(-11 - index * 6, 0, 5, 2 + index, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.restore();
+
+    if (this.shadow.armed && danger < 145) {
+      ctx.save();
+      ctx.font = '8px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = `rgba(255, 104, 132, ${0.65 + pulse * 0.35})`;
+      ctx.fillText('SHADOW CLOSING', this.shadow.x, this.shadow.y - 27);
+      ctx.restore();
+    } else if (!this.shadow.armed && this.state === 'playing') {
+      ctx.save();
+      ctx.font = '7px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = `rgba(212, 123, 175, ${0.38 + pulse * 0.18})`;
+      ctx.fillText('3 SEC TRAIL', 34, this.shadow.y - 21);
+      ctx.restore();
+    }
   }
 
   drawParticles(ctx) {
@@ -747,4 +801,10 @@ export class Game {
     }
     ctx.globalAlpha = 1;
   }
+}
+
+function pointHitsRect(x, y, radius, rect) {
+  const nearestX = clamp(x, rect.x - rect.width / 2, rect.x + rect.width / 2);
+  const nearestY = clamp(y, rect.y - rect.height / 2, rect.y + rect.height / 2);
+  return Math.hypot(x - nearestX, y - nearestY) < radius;
 }
