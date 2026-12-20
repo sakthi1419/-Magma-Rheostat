@@ -23,6 +23,7 @@ export class Game {
     this.toastTimer = 0;
     this.collisionAlertTimer = 0;
     this.particles = [];
+    this.ventParticles = [];
     this.ambientSmoke = Array.from({ length: 18 }, (_, index) => ({
       x: (index * 137 + 41) % WIDTH,
       y: 145 + ((index * 71) % 290),
@@ -41,7 +42,13 @@ export class Game {
   setLevel(index) {
     this.levelIndex = index;
     this.cells = this.level.cells.map((cell) => ({ ...cell, collected: false }));
-    this.vents = this.level.vents.map((vent) => ({ ...vent, phase: vent.phase, erupting: false }));
+    this.vents = this.level.vents.map((vent) => ({
+      ...vent,
+      phase: vent.phase,
+      warning: false,
+      erupting: false,
+      dangerRadius: 38
+    }));
     this.obstacles = this.level.obstacles.map((obstacle) => ({ ...obstacle }));
     this.rollers = this.level.rollers.map((rock) => ({ ...rock }));
     this.lavaHazards = this.level.lavaHazards.map((hazard) => ({
@@ -56,6 +63,7 @@ export class Game {
       { x: 705, y: 395, direction: -1, speedMultiplier: 1.2, width: 20, height: 14, warningTimer: 0, collisionBrake: 0 },
       { x: 345, y: 395, direction: -1, speedMultiplier: 0.76, width: 20, height: 14, warningTimer: 0, collisionBrake: 0 }
     ];
+    this.ventParticles = [];
     this.elapsed = 0;
     this.player.respawn();
     this.shadow = { x: 12, y: this.player.y, armed: false, angle: 0 };
@@ -116,6 +124,8 @@ export class Game {
     this.updateCargo(dt);
     this.updateRollers(dt);
     this.updateLavaHazards(dt);
+    this.updateVents(dt);
+    this.updateVentParticles(dt);
     if (this.state !== 'playing') return;
 
     this.player.update(dt, input, this.conveyorFactor, this.getSolids());
@@ -137,7 +147,6 @@ export class Game {
       this.shadow.y = this.player.y;
     }
 
-    this.updateVents(dt);
     this.checkCells();
     this.checkCollisions();
     this.updateParticles(dt);
@@ -148,9 +157,43 @@ export class Game {
     for (const vent of this.vents) {
       vent.phase += dt;
       const cyclePosition = vent.phase % this.level.ventCycle;
-      vent.erupting = cyclePosition > this.level.ventCycle * 0.67 &&
-        cyclePosition < this.level.ventCycle * 0.89;
+      const wasErupting = vent.erupting;
+      const warningStart = this.level.ventCycle * 0.54;
+      const eruptionStart = this.level.ventCycle * 0.68;
+      const eruptionEnd = this.level.ventCycle * 0.9;
+      vent.warning = cyclePosition >= warningStart && cyclePosition < eruptionStart;
+      vent.erupting = cyclePosition >= eruptionStart && cyclePosition < eruptionEnd;
+      vent.eruptionProgress = vent.erupting
+        ? (cyclePosition - eruptionStart) / (eruptionEnd - eruptionStart)
+        : 0;
+      if (vent.erupting && !wasErupting) this.spawnVentParticles(vent);
     }
+  }
+
+  spawnVentParticles(vent) {
+    for (let index = 0; index < 14; index += 1) {
+      const ember = index % 3 === 0;
+      this.ventParticles.push({
+        x: vent.x + (Math.random() - 0.5) * 18,
+        y: vent.y - 5,
+        vx: (Math.random() - 0.5) * (ember ? 34 : 18),
+        vy: -24 - Math.random() * (ember ? 72 : 30),
+        size: ember ? 2 + Math.random() * 2 : 4 + Math.random() * 5,
+        life: ember ? 0.65 + Math.random() * 0.25 : 0.9 + Math.random() * 0.5,
+        maxLife: ember ? 0.9 : 1.4,
+        ember
+      });
+    }
+  }
+
+  updateVentParticles(dt) {
+    this.ventParticles = this.ventParticles.filter((particle) => {
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.vy -= particle.ember ? 3 * dt : 1.5 * dt;
+      particle.life -= dt;
+      return particle.life > 0;
+    });
   }
 
   getSolids() {
@@ -322,6 +365,7 @@ export class Game {
     this.drawStation(ctx);
     this.drawExit(ctx);
     for (const vent of this.vents) this.drawVent(ctx, vent);
+    this.drawVentParticles(ctx);
     for (const cell of this.cells) if (!cell.collected) this.drawCell(ctx, cell);
     this.drawShadow(ctx);
     this.player.draw(ctx, this.elapsed);
@@ -702,21 +746,68 @@ export class Game {
   drawVent(ctx, vent) {
     ctx.save();
     const pulse = (Math.sin(this.elapsed * 3 + vent.phase) + 1) / 2;
+    const warningPulse = (Math.sin(this.elapsed * 17 + vent.phase) + 1) / 2;
+    if (vent.warning || vent.erupting) {
+      ctx.strokeStyle = vent.erupting
+        ? `rgba(255, 94, 44, ${0.42 + pulse * 0.3})`
+        : `rgba(255, 179, 84, ${0.3 + warningPulse * 0.45})`;
+      ctx.lineWidth = vent.erupting ? 2 : 1;
+      ctx.setLineDash(vent.warning ? [3, 4] : []);
+      ctx.beginPath();
+      ctx.arc(vent.x, vent.y, vent.dangerRadius + (vent.erupting ? pulse * 5 : warningPulse * 2), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     ctx.fillStyle = '#171316';
     ctx.beginPath(); ctx.ellipse(vent.x, vent.y, 23, 16, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = vent.erupting ? '#ff7042' : `rgba(199, 110, 67, ${0.35 + pulse * 0.35})`;
+    ctx.strokeStyle = vent.erupting ? '#ff7042' : vent.warning ? '#ffba69' : `rgba(199, 110, 67, ${0.35 + pulse * 0.35})`;
     ctx.lineWidth = vent.erupting ? 3 : 1.5;
     ctx.beginPath(); ctx.ellipse(vent.x, vent.y, 25, 17, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = vent.erupting ? `rgba(255, 91, 40, ${0.3 + pulse * 0.2})` : '#34221d';
     ctx.beginPath(); ctx.ellipse(vent.x, vent.y, 13, 7, 0, 0, Math.PI * 2); ctx.fill();
     if (vent.erupting) {
+      const plumeHeight = 24 + pulse * 16;
+      const plume = ctx.createLinearGradient(vent.x, vent.y - plumeHeight, vent.x, vent.y - 5);
+      plume.addColorStop(0, 'rgba(255, 95, 43, 0)');
+      plume.addColorStop(0.55, `rgba(255, 113, 43, ${0.45 + pulse * 0.25})`);
+      plume.addColorStop(1, '#ffc06c');
+      ctx.fillStyle = plume;
+      ctx.beginPath();
+      ctx.moveTo(vent.x - 12, vent.y - 8);
+      ctx.lineTo(vent.x - 8 + Math.sin(this.elapsed * 13) * 3, vent.y - plumeHeight);
+      ctx.lineTo(vent.x, vent.y - plumeHeight * 0.62);
+      ctx.lineTo(vent.x + 5 + Math.cos(this.elapsed * 11) * 3, vent.y - plumeHeight - 4);
+      ctx.lineTo(vent.x + 13, vent.y - 8);
+      ctx.closePath();
+      ctx.fill();
       ctx.strokeStyle = `rgba(255, 118, 52, ${0.4 + pulse * 0.4})`;
       ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(vent.x, vent.y, 34 + pulse * 7, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(vent.x, vent.y, vent.dangerRadius + pulse * 5, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = '#ffcf83';
       ctx.font = '8px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('ERUPT', vent.x, vent.y - 30);
+      ctx.fillText('ERUPT', vent.x, vent.y - vent.dangerRadius - 8);
+    } else if (vent.warning) {
+      ctx.fillStyle = '#ffd18a';
+      ctx.font = '8px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('VENT WARNING', vent.x, vent.y - vent.dangerRadius - 6);
+    }
+    ctx.restore();
+  }
+
+  drawVentParticles(ctx) {
+    ctx.save();
+    for (const particle of this.ventParticles) {
+      const alpha = clamp(particle.life / particle.maxLife, 0, 1);
+      if (particle.ember) {
+        ctx.fillStyle = `rgba(255, ${Math.floor(113 + alpha * 105)}, 61, ${alpha})`;
+      } else {
+        ctx.fillStyle = `rgba(128, 113, 109, ${alpha * 0.32})`;
+      }
+      const size = particle.size * (particle.ember ? 1 : 0.65 + (1 - alpha));
+      ctx.fillRect(Math.round(particle.x), Math.round(particle.y), size, size);
     }
     ctx.restore();
   }
