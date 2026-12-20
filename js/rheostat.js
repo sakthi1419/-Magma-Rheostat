@@ -6,13 +6,13 @@ const MIN_CONVEYOR_SPEED = 0.835;
 const MAX_CONVEYOR_SPEED = 1.42;
 
 export class Rheostat {
-  constructor(target) {
+  constructor(target, initial = target) {
     this.target = target;
-    this.level = target;
-    this.adjustment = this.toAdjustment(target);
+    this.level = initial;
+    this.adjustment = this.toAdjustment(initial);
     this.animatedAdjustment = this.adjustment;
     this.motorSpeed = this.targetConveyorSpeed;
-    this.operatingState = 'balanced';
+    this.operatingState = initial === target ? 'balanced' : (initial < target ? 'high-output' : 'low-output');
     this.feedback = 0;
     this.adjustmentTimer = 0;
   }
@@ -46,15 +46,15 @@ export class Rheostat {
     return this.motorSpeed;
   }
 
-  reset(target) {
+  reset(target, initial = target) {
     this.target = target;
-    this.level = target;
-    this.adjustment = this.toAdjustment(target);
+    this.level = initial;
+    this.adjustment = this.toAdjustment(initial);
     this.animatedAdjustment = this.adjustment;
     this.motorSpeed = this.targetConveyorSpeed;
     this.feedback = 0;
     this.adjustmentTimer = 0;
-    this.operatingState = 'balanced';
+    this.operatingState = initial === target ? 'balanced' : (initial < target ? 'high-output' : 'low-output');
   }
 
   adjust(direction) {
@@ -84,7 +84,7 @@ export class Rheostat {
     return (level - RESISTANCE_MIN) / (RESISTANCE_MAX - RESISTANCE_MIN);
   }
 
-  draw(ctx, x, y, elapsed, nearby) {
+  draw(ctx, x, y, elapsed, nearby, label = 'RHEOSTAT') {
     const amount = this.animatedAdjustment;
     const sliderX = -28 + amount * 56;
     const coilGlow = 0.12 + this.powerOutput * 0.2 + this.feedback * 0.22;
@@ -208,7 +208,7 @@ export class Rheostat {
     ctx.fillStyle = '#d4a36f';
     ctx.fillText(`${String(this.level).padStart(2, '0')} Ω`, 0, 15);
     ctx.fillStyle = this.targetMet ? '#a9db8d' : '#df9369';
-    ctx.fillText(this.operatingState.toUpperCase().replace('-', ' '), 0, 43);
+    ctx.fillText(this.operatingState.toUpperCase().replace('-', ' '), 0, 52);
     ctx.fillStyle = '#d0bfa5';
     ctx.fillRect(-53, 34, 17, 12);
     ctx.fillStyle = '#25242a';
@@ -226,6 +226,9 @@ export class Rheostat {
     ctx.fillRect(40, 38, 9, 4);
     ctx.fillStyle = '#ffe4b2';
     ctx.fillText('+', 44.5, 43);
+    ctx.fillStyle = '#d6a177';
+    ctx.font = '6px monospace';
+    ctx.fillText(`${label} · ${this.conveyorSpeed.toFixed(1)}×`, 0, 62);
 
     if (this.feedback > 0) {
       ctx.strokeStyle = `rgba(255, 212, 137, ${this.feedback * 0.8})`;

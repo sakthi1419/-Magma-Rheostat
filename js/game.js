@@ -4,6 +4,7 @@ import { Rheostat } from './rheostat.js';
 
 const WIDTH = 800;
 const HEIGHT = 500;
+const SHADOW_DELAY = 3;
 
 export class Game {
   constructor(canvas, ui, onStateChange) {
@@ -70,7 +71,8 @@ export class Game {
       const lane = { ...conveyor, id: conveyor.id || `lane-${index + 1}` };
       return {
         ...lane,
-        rheostat: new Rheostat(conveyor.targetResistance || this.level.targetResistance)
+        rheostat: new Rheostat(conveyor.targetResistance || this.level.targetResistance),
+        jamTimer: 0
       };
     });
     this.activeLaneId = this.laneSystems[0].id;
@@ -81,7 +83,13 @@ export class Game {
       warningTimer: 0,
       collisionBrake: 0
     }));
+    this.collisionObjectives = (this.level.collisionObjectives || []).map((objective) => ({
+      ...objective,
+      progress: 0
+    }));
     this.ventParticles = [];
+    this.particles = [];
+    this.collisionAlertTimer = 0;
     this.elapsed = 0;
     this.timeRemaining = this.level.timeLimit;
     this.player.respawn(this.level.startPosition);
@@ -188,7 +196,7 @@ export class Game {
       this.collisionMessage = 'MOVING CRATE BLOCKS THE ROUTE';
       this.showToast('MOVING CRATE BLOCKS THE BELT · TIME YOUR CROSSING');
     }
-    const shadowPosition = this.player.positionAtDelay(3);
+    const shadowPosition = this.player.positionAtDelay(SHADOW_DELAY);
     if (shadowPosition) {
       const dx = shadowPosition.x - this.shadow.x;
       const dy = shadowPosition.y - this.shadow.y;
@@ -198,11 +206,12 @@ export class Game {
       this.shadow.armed = true;
     } else {
       this.shadow.armed = false;
-      this.shadow.x = 12;
-      this.shadow.y = this.player.y;
+      this.shadow.x = this.player.history[0].x;
+      this.shadow.y = this.player.history[0].y;
     }
 
     this.checkCells();
+    this.updateLaneObjectives(dt);
     this.checkCollisions();
     this.updateParticles(dt);
     this.updateHud();
@@ -263,6 +272,7 @@ export class Game {
   }
 
   updateCargo(dt) {
+    for (const lane of this.laneSystems) lane.jamTimer = Math.max(0, lane.jamTimer - dt);
     for (const cargo of this.cargo) {
       cargo.warningTimer = Math.max(0, cargo.warningTimer - dt);
       cargo.collisionBrake = Math.max(0, cargo.collisionBrake - dt * 0.28);
@@ -286,6 +296,7 @@ export class Game {
         trailing.collisionBrake = 1;
         trailing.warningTimer = 0.8;
         leading.warningTimer = 0.8;
+        this.getLaneSystem(trailing.laneId).jamTimer = 1.4;
         if (this.collisionAlertTimer === 0) {
           this.collisionAlertTimer = 1.4;
           this.collisionMessage = 'CARGO JAM · COIL SPEED TOO HIGH';

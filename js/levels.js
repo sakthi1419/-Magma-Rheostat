@@ -53,16 +53,16 @@ export const LEVELS = [
       { x: 466, y: 286, width: 18, height: 82 }
     ],
     rollers: [
-      { x: 360, y: 330, minX: 324, maxX: 480, speed: 42, direction: 1, radius: 12 },
-      { x: 610, y: 269, minX: 548, maxX: 694, speed: 31, direction: -1, radius: 10 }
+      { x: 360, y: 330, minX: 324, maxX: 480, speed: 42, direction: 1, radius: 12, laneId: 'lower' },
+      { x: 610, y: 269, minX: 548, maxX: 694, speed: 31, direction: -1, radius: 10, laneId: 'upper' }
     ],
     lavaHazards: [
       { x: 212, y: 226, width: 68, height: 18, phase: 1.2, cycle: 4.7 },
       { x: 539, y: 350, width: 72, height: 20, phase: 2.1, cycle: 4.7 }
     ],
     conveyors: [
-      { id: 'upper', targetResistance: 4, y: 177, direction: 1, width: 724, height: 22 },
-      { id: 'lower', targetResistance: 8, y: 395, direction: -1, width: 724, height: 22 }
+      { id: 'upper', initialResistance: 4, targetResistance: 7, y: 177, direction: 1, width: 724, height: 22 },
+      { id: 'lower', initialResistance: 6, targetResistance: 8, y: 395, direction: -1, width: 724, height: 22 }
     ],
     cargo: [
       { x: 115, y: 177, direction: 1, speedMultiplier: 1.24, width: 20, height: 14, laneId: 'upper' },
@@ -76,6 +76,10 @@ export const LEVELS = [
     stations: [
       { x: 300, y: 266, label: 'UPPER COIL', laneId: 'upper' },
       { x: 610, y: 304, label: 'LOWER COIL', laneId: 'lower' }
+    ],
+    collisionObjectives: [
+      { laneId: 'upper', minimumResistance: 7, safeSeconds: 5 },
+      { laneId: 'lower', minimumResistance: 8, safeSeconds: 5 }
     ],
     environment: 'deep-caldera'
   }
